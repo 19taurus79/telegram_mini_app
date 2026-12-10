@@ -502,6 +502,7 @@ export type DeliveryRequest = {
   accountant_name?: string | null;
   ttn?: string | null;
   target_warehouse?: string | null;
+  previous_status?: string | null;
 };
 
 export type DeliveryUpdateItem = {

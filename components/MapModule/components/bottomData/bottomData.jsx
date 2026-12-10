@@ -8,7 +8,7 @@ import { updateDeliveryData, changeDeliveryDate, batchUpdateDeliveries, getDeliv
 import { useUser } from "@/store/User";
 import toast from "react-hot-toast";
 import css from "./bottomData.module.css";
-import { Download, Printer as LucidePrinter, ChevronDown, ChevronRight, MessageCircle, AlertTriangle, Copy, Check, Box, Boxes, Zap, PlusCircle, Send, Clock } from 'lucide-react';
+import { Download, Printer as LucidePrinter, ChevronDown, ChevronRight, MessageCircle, AlertTriangle, Copy, Check, Box, Boxes, Zap, PlusCircle, Send, Clock, Truck } from 'lucide-react';
 import DeliveryChatPanel from "../DeliveryChatPanel/DeliveryChatPanel";
 import * as XLSX from 'xlsx';
 import { useRouter } from "next/navigation";
@@ -19,7 +19,8 @@ import TTNInputModal from "../TTNInputModal/TTNInputModal";
 import BatchTTNModal from "../BatchTTNModal/BatchTTNModal";
 import SendAccountantConfirmModal from "../SendAccountantConfirmModal/SendAccountantConfirmModal";
 import NovaPoshtaDeliveryModal from "../NovaPoshtaDeliveryModal/NovaPoshtaDeliveryModal";
-import { isNPDelivery, isCODelivery, isWarehouseDelivery } from "@/lib/utils/deliveryUtils";
+import ConvertToDeliveryModal from "../ConvertToDeliveryModal/ConvertToDeliveryModal";
+import { isNPDelivery, isCODelivery, isWarehouseDelivery, isPickupDelivery, isAwaitingDeliveryDetails } from "@/lib/utils/deliveryUtils";
 
 
 export default function BottomData({ onEditClient }) {
@@ -49,6 +50,7 @@ export default function BottomData({ onEditClient }) {
   const [batchTtnModalData, setBatchTtnModalData] = useState(null);
   const [sendAccountantPromptData, setSendAccountantPromptData] = useState(null);
   const [npModalDelivery, setNpModalDelivery] = useState(null);
+  const [convertModalDelivery, setConvertModalDelivery] = useState(null);
   const [copiedKey, setCopiedKey] = useState(null);
   const router = useRouter();
 
@@ -917,7 +919,7 @@ export default function BottomData({ onEditClient }) {
                         <div className={css.partyItem} style={{ opacity: 1, width: '100%', marginBottom: expandedIds.has(d.id) ? '8px' : 0 }}>
                           <span className={css.partyLabel} style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                             {expandedIds.has(d.id) ? '▼' : '▶'} {checkedDeliveryIds.has(d.id) ? '✅ ' : ''}ID: {d.id} | {isWarehouseDelivery(d) ? `Склад: ${d.target_warehouse || (d.address?.replace(/^Склад:\s*/i, "") || d.address)}` : d.address}
-                            <span className={`${css.statusBadge} ${d.status === "Створено" || d.status === "created" ? css.statusCreated : d.status === "В роботі" || d.status === "inprogress" ? css.statusInProgress : d.status === "Виконано" || d.status === "completed" ? css.statusCompleted : d.status?.toLowerCase().includes("цо") ? css.statusCO : d.status?.toLowerCase().includes("склад") ? css.statusWarehouse : d.status?.toLowerCase().includes("самовивіз") ? css.statusPickup : d.status?.toLowerCase().includes("нова пошт") || d.status?.toLowerCase().includes("нп") ? css.statusNP : ""}`}>{d.status}</span>
+                            <span className={`${css.statusBadge} ${d.status === "Створено" || d.status === "created" ? css.statusCreated : d.status === "В роботі" || d.status === "inprogress" ? css.statusInProgress : d.status === "Виконано" || d.status === "completed" ? css.statusCompleted : d.status?.toLowerCase().includes("потрібні дані") ? css.statusAwaiting : d.status?.toLowerCase().includes("цо") ? css.statusCO : d.status?.toLowerCase().includes("склад") ? css.statusWarehouse : d.status?.toLowerCase().includes("самовивіз") ? css.statusPickup : d.status?.toLowerCase().includes("нова пошт") || d.status?.toLowerCase().includes("нп") ? css.statusNP : ""}`}>{d.status}</span>
                             {d.is_accountant_sent === true && (
                               <span 
                                 className={css.accountantBadge}
@@ -968,6 +970,16 @@ export default function BottomData({ onEditClient }) {
                                       title="Перевести доставку на Нову Пошту"
                                     >
                                       <Box size={12} /> Нова Пошта
+                                    </button>
+                                  )}
+                                  {d.status !== "Виконано" && (isPickupDelivery(d) || isAwaitingDeliveryDetails(d)) && (
+                                    <button
+                                      className={`${css.deliveryEditBtn} ${css.btnConvertDelivery}`}
+                                      onClick={(e) => { e.stopPropagation(); setConvertModalDelivery(d); }}
+                                      style={{ fontSize: '0.8em', padding: '4px 12px' }}
+                                      title="Перевести самовивіз на звичайну доставку з уточненням адреси та контакту"
+                                    >
+                                      <Truck size={12} /> {isAwaitingDeliveryDetails(d) ? "Дані доставки" : "На доставку"}
                                     </button>
                                   )}
                                   {d.status === "Виконано" ? (
@@ -1075,6 +1087,11 @@ export default function BottomData({ onEditClient }) {
             onClose={() => setNpModalDelivery(null)}
             delivery={npModalDelivery}
           />
+          <ConvertToDeliveryModal
+            isOpen={!!convertModalDelivery}
+            onClose={() => setConvertModalDelivery(null)}
+            delivery={convertModalDelivery}
+          />
         </div>
       );
     }
@@ -1115,7 +1132,7 @@ export default function BottomData({ onEditClient }) {
                     </button>
                   )}
                 </h2>
-                <span className={`${css.statusBadge} ${delivery.status === "Створено" || delivery.status === "created" ? css.statusCreated : delivery.status === "В роботі" || delivery.status === "inprogress" ? css.statusInProgress : delivery.status === "Виконано" || delivery.status === "completed" ? css.statusCompleted : delivery.status?.toLowerCase().includes("цо") ? css.statusCO : delivery.status?.toLowerCase().includes("склад") ? css.statusWarehouse : delivery.status?.toLowerCase().includes("самовивіз") ? css.statusPickup : delivery.status?.toLowerCase().includes("нова пошт") || delivery.status?.toLowerCase().includes("нп") ? css.statusNP : ""}`}>{delivery.status}</span>
+                <span className={`${css.statusBadge} ${delivery.status === "Створено" || delivery.status === "created" ? css.statusCreated : delivery.status === "В роботі" || delivery.status === "inprogress" ? css.statusInProgress : delivery.status === "Виконано" || delivery.status === "completed" ? css.statusCompleted : delivery.status?.toLowerCase().includes("потрібні дані") ? css.statusAwaiting : delivery.status?.toLowerCase().includes("цо") ? css.statusCO : delivery.status?.toLowerCase().includes("склад") ? css.statusWarehouse : delivery.status?.toLowerCase().includes("самовивіз") ? css.statusPickup : delivery.status?.toLowerCase().includes("нова пошт") || delivery.status?.toLowerCase().includes("нп") ? css.statusNP : ""}`}>{delivery.status}</span>
                 {delivery.is_accountant_sent === true && (
                   <span 
                     className={css.accountantBadge}
@@ -1196,6 +1213,15 @@ export default function BottomData({ onEditClient }) {
                     title="Перевести доставку на Нову Пошту та заповнити дані"
                   >
                     <Box size={14} /> Нова Пошта
+                  </button>
+                )}
+                {!isCompleted && (isPickupDelivery(delivery) || isAwaitingDeliveryDetails(delivery)) && (
+                  <button
+                    className={`${css.deliveryEditBtn} ${css.btnConvertDelivery}`}
+                    onClick={() => setConvertModalDelivery(delivery)}
+                    title="Перевести самовивіз на звичайну доставку з уточненням адреси та контакту"
+                  >
+                    <Truck size={14} /> {isAwaitingDeliveryDetails(delivery) ? "Уточнити дані доставки" : "Змінити на доставку"}
                   </button>
                 )}
                 {!isCompleted && <button className={`${css.deliveryEditBtn} ${css.btnBlue}`} onClick={() => { setChangeDateTarget(delivery); setNewDate(delivery.delivery_date || ""); }}>Змінити дату</button>}
@@ -1475,6 +1501,11 @@ export default function BottomData({ onEditClient }) {
           isOpen={!!npModalDelivery}
           onClose={() => setNpModalDelivery(null)}
           delivery={npModalDelivery}
+        />
+        <ConvertToDeliveryModal
+          isOpen={!!convertModalDelivery}
+          onClose={() => setConvertModalDelivery(null)}
+          delivery={convertModalDelivery}
         />
       </div>
     );

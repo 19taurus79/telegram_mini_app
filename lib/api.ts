@@ -618,6 +618,29 @@ export const requestNPDetailsFromManager = async (
   return data;
 };
 
+export const requestDeliveryDetailsFromManager = async (
+  deliveryId: number,
+  comment?: string,
+  previousStatus?: string,
+  initData: string = ""
+) => {
+  const { data } = await axios.post<{ status: string; message: string; telegram_sent?: boolean }>(
+    "/delivery/request_delivery_details",
+    {
+      delivery_id: deliveryId,
+      comment: comment || null,
+      previous_status: previousStatus || null,
+    },
+    {
+      headers: {
+        "Content-Type": "application/json",
+        "X-Telegram-Init-Data": initData,
+      },
+    }
+  );
+  return data;
+};
+
 export const batchUpdateDeliveries = async (
   deliveryIds: number[],
   status: string | null,

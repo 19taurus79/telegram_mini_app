@@ -624,7 +624,13 @@ export const requestDeliveryDetailsFromManager = async (
   previousStatus?: string,
   initData: string = ""
 ) => {
-  const { data } = await axios.post<{ status: string; message: string; telegram_sent?: boolean }>(
+  const { data } = await axios.post<{
+    status: string;
+    message: string;
+    telegram_sent?: boolean;
+    telegram_error?: string | null;
+    manager_tg_id?: number | null;
+  }>(
     "/delivery/request_delivery_details",
     {
       delivery_id: deliveryId,

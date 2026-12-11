@@ -11,6 +11,7 @@ import {
   requestDeliveryDetailsFromManager,
   updateDeliveryData,
   updateClientAddress,
+  getDeliveryById,
 } from "@/lib/api";
 import { getInitData } from "@/lib/getInitData";
 import {
@@ -19,7 +20,7 @@ import {
   stripPickupCommentPrefix,
 } from "@/lib/utils/deliveryUtils";
 import { formatUkrainianPhoneNumber, isUkrainianPhoneValid } from "@/lib/phoneUtils";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import {
   Truck,
@@ -95,13 +96,25 @@ export default function ConvertToDeliveryModal({
   const [saveAsClientDefault, setSaveAsClientDefault] = useState(false);
   const [isSavingManual, setIsSavingManual] = useState(false);
 
-  const clientObj = useMemo(() => {
+  const storeClientObj = useMemo(() => {
     if (!delivery?.client || !Array.isArray(clients)) return null;
     const targetName = delivery.client.trim().toLowerCase();
     return (
       clients.find((c) => (c.client || "").trim().toLowerCase() === targetName) || null
     );
   }, [delivery?.client, clients]);
+
+  const { data: fetchedDeliveryDetails, isFetching: isFetchingClientAddress } = useQuery({
+    queryKey: ["deliveryDetails", delivery?.id],
+    queryFn: () => getDeliveryById(String(delivery?.id), getInitData()),
+    enabled: Boolean(isOpen && delivery?.id),
+    staleTime: 60 * 1000,
+    retry: 1,
+  });
+
+  const clientObj = useMemo(() => {
+    return fetchedDeliveryDetails?.client_address || storeClientObj || null;
+  }, [fetchedDeliveryDetails?.client_address, storeClientObj]);
 
   const dbAddressText = useMemo(() => composeClientAddressText(clientObj), [clientObj]);
   const hasDbCoords = Boolean(
@@ -120,19 +133,23 @@ export default function ConvertToDeliveryModal({
     setMode("tg");
     setManagerPrompt("");
     setAddressText("");
-    setLatitude(hasDbCoords && clientObj ? Number(clientObj.latitude) : 0);
-    setLongitude(hasDbCoords && clientObj ? Number(clientObj.longitude) : 0);
-    setContact(delivery.contact || clientObj?.representative || "");
-    setPhone(
-      delivery.phone
-        ? formatUkrainianPhoneNumber(delivery.phone)
-        : clientObj?.phone1
-        ? formatUkrainianPhoneNumber(clientObj.phone1)
-        : ""
-    );
+    setLatitude(0);
+    setLongitude(0);
+    setContact(delivery.contact || "");
+    setPhone(delivery.phone ? formatUkrainianPhoneNumber(delivery.phone) : "");
     setCommentText(stripPickupCommentPrefix(delivery.comment));
     setSaveAsClientDefault(false);
-  }, [isOpen, delivery, clientObj, hasDbCoords]);
+  }, [isOpen, delivery?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!isOpen || !clientObj) return;
+    setLatitude((prev) => (prev === 0 && hasDbCoords ? Number(clientObj.latitude) : prev));
+    setLongitude((prev) => (prev === 0 && hasDbCoords ? Number(clientObj.longitude) : prev));
+    setContact((prev) => prev || clientObj.representative || "");
+    setPhone((prev) =>
+      prev || (clientObj.phone1 ? formatUkrainianPhoneNumber(clientObj.phone1) : "")
+    );
+  }, [isOpen, clientObj, hasDbCoords]);
 
   const handleAddressSelect = useCallback((data: AddressSelectPayload | null) => {
     if (!data) return;
@@ -195,10 +212,11 @@ export default function ConvertToDeliveryModal({
       queryClient.invalidateQueries({ queryKey: ["deliveryChatSummaries"] });
 
       if (res?.telegram_sent === false) {
-        toast("Статус оновлено, але Telegram менеджеру не надіслано (не прив'язаний бот)", {
+        const reason = res.telegram_error || "бот не прив'язаний";
+        toast(`Статус оновлено, але Telegram менеджеру не надіслано (${reason})`, {
           id: toastId,
           icon: "⚠️",
-          duration: 5000,
+          duration: 6000,
         });
       } else {
         toast.success("Запит на уточнення адреси та контакту надіслано менеджеру в Telegram!", {
@@ -415,8 +433,14 @@ export default function ConvertToDeliveryModal({
                 <div className={css.dbPreviewText}>
                   <div>
                     <strong>Адреса (довідник):</strong>{" "}
-                    {dbAddressText || "Відсутня"}
-                    {hasDbCoords ? " ✓ (координати є)" : " ⚠️ (немає координат)"}
+                    {isFetchingClientAddress && !clientObj ? (
+                      <span>Завантаження з бази...</span>
+                    ) : (
+                      <>
+                        {dbAddressText || "Відсутня"}
+                        {hasDbCoords ? " ✓ (координати є)" : " ⚠️ (немає координат)"}
+                      </>
+                    )}
                   </div>
                   <div>
                     <strong>Контакт:</strong>{" "}

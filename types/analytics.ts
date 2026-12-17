@@ -75,6 +75,7 @@ export interface DashboardFilters {
   availability: AvailabilityFilter;
   search: string;
   subgroup: string; // "ALL" or specific parent_element
+  documentStatus: string; // "ALL" or specific document_status
   paymentStatus: "ALL" | PaymentStatus;
   contractType: string; // "ALL" or specific contract_type
   warehouse: string; // "ALL" or specific shipping/stock warehouse
@@ -159,6 +160,7 @@ export interface DashboardComputedView {
   supplements: AggregatedSupplementRow[];
   lobCounters: { name: string; supplementsCount: number; positionsCount: number; plannedAmount: number }[];
   availableSubgroups: string[];
+  availableDocumentStatuses: string[];
   availableWarehouses: string[];
   availableContractTypes: string[];
   availableManagers: string[];

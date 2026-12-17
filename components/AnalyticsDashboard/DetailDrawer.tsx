@@ -169,7 +169,7 @@ export default function DetailDrawer({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="Детализация дополнения и клиента"
+      aria-label="Деталізація доповнення та клієнта"
     >
       <aside
         className={styles.drawerPanel}
@@ -179,8 +179,8 @@ export default function DetailDrawer({
           <div className={styles.drawerTitleBlock}>
             <div className={styles.drawerEyebrow}>
               {selection.kind === "client"
-                ? "Карточка клиента"
-                : "Детализация дополнения"}
+                ? "Картка клієнта"
+                : "Деталізація доповнення"}
             </div>
             <h2 className={styles.drawerTitle}>
               {selection.kind === "client"
@@ -199,7 +199,7 @@ export default function DetailDrawer({
             type="button"
             className={styles.drawerCloseBtn}
             onClick={onClose}
-            aria-label="Закрыть панель"
+            aria-label="Закрити панель"
           >
             <X size={18} />
           </button>
@@ -221,7 +221,7 @@ export default function DetailDrawer({
               </div>
               <div className={styles.drawerMetaItem}>
                 <span className={styles.drawerMetaLabel}>
-                  <FileText size={12} /> Дополнений в выборке
+                  <FileText size={12} /> Доповнень у вибірці
                 </span>
                 <span className={styles.drawerMetaValue}>
                   {clientSupplements.length} (План: {formatMoney(clientTotals.planned)} ₴)
@@ -230,7 +230,7 @@ export default function DetailDrawer({
               {clientAddress && (
                 <div className={styles.drawerMetaItemFull}>
                   <span className={styles.drawerMetaLabel}>
-                    <MapPin size={12} /> Адрес доставки
+                    <MapPin size={12} /> Адреса доставки
                   </span>
                   <span className={styles.drawerMetaValue}>
                     {[
@@ -251,7 +251,7 @@ export default function DetailDrawer({
           {clientSupplements.length > 0 && (
             <div className={styles.drawerSection}>
               <div className={styles.drawerSectionTitle}>
-                Дополнения клиента ({clientSupplements.length})
+                Доповнення клієнта ({clientSupplements.length})
               </div>
               <div className={styles.drawerTabs}>
                 {clientSupplements.map((s) => {
@@ -300,7 +300,7 @@ export default function DetailDrawer({
                     )}`}
                     className={styles.drawerExternalLink}
                   >
-                    <span>Открыть заявку</span>
+                    <span>Відкрити заявку</span>
                     <ExternalLink size={14} />
                   </Link>
                 </div>
@@ -320,7 +320,7 @@ export default function DetailDrawer({
                     </strong>
                   </div>
                   <div className={styles.drawerFinCell}>
-                    <span>Остаток к оплате</span>
+                    <span>Залишок до оплати</span>
                     <strong
                       className={
                         currentSupplement.remaining_payment > 0
@@ -342,7 +342,7 @@ export default function DetailDrawer({
 
                 <div className={styles.drawerMetaGrid}>
                   <div className={styles.drawerMetaItem}>
-                    <span className={styles.drawerMetaLabel}>Тип договора</span>
+                    <span className={styles.drawerMetaLabel}>Тип договору</span>
                     <span className={styles.drawerMetaValue}>
                       {currentSupplement.contract_type}
                       {currentSupplement.loan_percentage > 0
@@ -352,7 +352,7 @@ export default function DetailDrawer({
                   </div>
                   <div className={styles.drawerMetaItem}>
                     <span className={styles.drawerMetaLabel}>
-                      <Warehouse size={12} /> Склад отгрузки
+                      <Warehouse size={12} /> Склад відвантаження
                     </span>
                     <span className={styles.drawerMetaValue}>
                       {currentSupplement.shipping_warehouse}
@@ -366,7 +366,7 @@ export default function DetailDrawer({
                   </div>
                   <div className={styles.drawerMetaItem}>
                     <span className={styles.drawerMetaLabel}>
-                      <Truck size={12} /> К поставке
+                      <Truck size={12} /> До постачання
                     </span>
                     <span className={styles.drawerMetaValue}>
                       {currentSupplement.delivery_status}
@@ -377,10 +377,10 @@ export default function DetailDrawer({
 
               <div className={styles.drawerSection}>
                 <div className={styles.drawerSectionTitle}>
-                  Позиции номенклатуры ({currentSupplement.lines.length})
+                  Позиції номенклатури ({currentSupplement.lines.length})
                   {isLoadingDetails && (
                     <span className={styles.drawerLoadingTag}>
-                      Обновление партий...
+                      Оновлення партій...
                     </span>
                   )}
                 </div>
@@ -415,23 +415,23 @@ export default function DetailDrawer({
                           </div>
                           {isCoveredOur ? (
                             <span className={`${styles.statusPill} ${styles.pillSuccess}`}>
-                              <CheckCircle2 size={12} /> В наличии
+                              <CheckCircle2 size={12} /> В наявності
                             </span>
                           ) : isCoveredOther ? (
                             <span className={`${styles.statusPill} ${styles.pillInfo}`}>
-                              <Warehouse size={12} /> На др. складах
+                              <Warehouse size={12} /> На ін. складах
                             </span>
                           ) : (
                             <span className={`${styles.statusPill} ${styles.pillDanger}`}>
-                              <AlertTriangle size={12} /> Дефицит
+                              <AlertTriangle size={12} /> Дефіцит
                             </span>
                           )}
                         </div>
 
                         <div className={styles.drawerLineSub}>
-                          <span>Подгруппа: {line.parent_element}</span>
-                          <span>Потребность: <b>{formatQty(line.qty_needed)}</b></span>
-                          <span>Перемещено: <b>{formatQty(movedSum)}</b></span>
+                          <span>Підгрупа: {line.parent_element}</span>
+                          <span>Потреба: <b>{formatQty(line.qty_needed)}</b></span>
+                          <span>Переміщено: <b>{formatQty(movedSum)}</b></span>
                         </div>
 
                         <div className={styles.drawerLineStock}>
@@ -442,7 +442,7 @@ export default function DetailDrawer({
                             </b>
                           </span>
                           <span>
-                            Другие склады: <b>{formatQty(otherTotal)}</b>
+                            Інші склади: <b>{formatQty(otherTotal)}</b>
                           </span>
                         </div>
 
@@ -458,7 +458,7 @@ export default function DetailDrawer({
 
                         {parties.length > 0 && (
                           <div className={styles.drawerParties}>
-                            <span className={styles.drawerPartiesLabel}>Партии:</span>
+                            <span className={styles.drawerPartiesLabel}>Партії:</span>
                             {parties.map((p, idx) => (
                               <span key={`${p.party}-${idx}`} className={styles.partyChip}>
                                 {p.party}: {formatQty(p.moved_q)}

@@ -31,7 +31,7 @@ export function buildStandaloneHtmlReport(
 ): string {
   const dateLabel = new Date(fetchedAt).toLocaleString("uk-UA");
   const lobLabel =
-    filters.lineOfBusiness === "ALL" ? "Все направления" : filters.lineOfBusiness;
+    filters.lineOfBusiness === "ALL" ? "Усі напрямки" : filters.lineOfBusiness;
 
   const payload = {
     kpis: view.kpis,
@@ -72,11 +72,11 @@ export function buildStandaloneHtmlReport(
   const safeJson = JSON.stringify(payload).replace(/</g, "\\u003c");
 
   return `<!DOCTYPE html>
-<html lang="ru">
+<html lang="uk">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Аналитика заявок — ${escapeHtml(lobLabel)}</title>
+<title>Аналітика заявок — ${escapeHtml(lobLabel)}</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -156,28 +156,28 @@ export function buildStandaloneHtmlReport(
 <body>
   <div class="header">
     <div>
-      <h1 class="title">Аналитика заявок, потребностей и оплат</h1>
-      <div class="meta">Направление: <b>${escapeHtml(lobLabel)}</b> · Актуально на: ${escapeHtml(dateLabel)}</div>
+      <h1 class="title">Аналітика заявок, потреб та оплат</h1>
+      <div class="meta">Напрямок: <b>${escapeHtml(lobLabel)}</b> · Актуально на: ${escapeHtml(dateLabel)}</div>
     </div>
-    <div class="meta">Автономный HTML-отчёт (данные из API проекта)</div>
+    <div class="meta">Автономний HTML-звіт (дані з API проєкту)</div>
   </div>
 
   <div class="kpi-grid">
     <div class="card">
-      <div class="kpi-label">Активные дополнения</div>
+      <div class="kpi-label">Активні доповнення</div>
       <div class="kpi-value">${view.kpis.activeSupplementsCount}</div>
-      <div class="kpi-sub">Клиентов: ${view.kpis.uniqueClientsCount} · Позиций: ${view.kpis.totalPositionsCount}</div>
+      <div class="kpi-sub">Клієнтів: ${view.kpis.uniqueClientsCount} · Позицій: ${view.kpis.totalPositionsCount}</div>
     </div>
     <div class="card">
-      <div class="kpi-label">Объём / потребность</div>
+      <div class="kpi-label">Обсяг / потреба</div>
       <div class="kpi-value">${formatNum(view.kpis.totalQtyNeeded)}</div>
       <div class="kpi-sub">${view.kpis.volumeBreakdownByGroup
         .slice(0, 5)
         .map((g) => `${escapeHtml(g.name)}: ${formatNum(g.qty_needed)}`)
-        .join(" · ") || "Нет позиций"}</div>
+        .join(" · ") || "Немає позицій"}</div>
     </div>
     <div class="card">
-      <div class="kpi-label">Плановая сумма</div>
+      <div class="kpi-label">Планова сума</div>
       <div class="kpi-value">${formatMoney(view.kpis.totalPlannedAmount)} ₴</div>
       <div class="kpi-sub">${view.kpis.contractTypeBreakdown
         .slice(0, 3)
@@ -185,34 +185,34 @@ export function buildStandaloneHtmlReport(
         .join(" · ")}</div>
     </div>
     <div class="card">
-      <div class="kpi-label">Фактически оплачено</div>
+      <div class="kpi-label">Фактично оплачено</div>
       <div class="kpi-value">${formatMoney(view.kpis.totalActualPaidAmount)} ₴ (${view.kpis.paymentPercent.toFixed(1)}%)</div>
       <div class="progress"><div style="width:${view.kpis.paymentPercent.toFixed(1)}%"></div></div>
-      <div class="kpi-sub">Остаток к оплате: ${formatMoney(view.kpis.remainingPaymentAmount)} ₴</div>
+      <div class="kpi-sub">Залишок до оплати: ${formatMoney(view.kpis.remainingPaymentAmount)} ₴</div>
     </div>
     <div class="card">
-      <div class="kpi-label">Наличие и дефицит позиций</div>
+      <div class="kpi-label">Наявність і дефіцит позицій</div>
       <div class="kpi-value">${view.kpis.totalPositionsCount} поз.</div>
-      <div class="kpi-sub">В наличии / др. склады: ${view.kpis.availableOrOtherCount} · Дефицит: ${view.kpis.deficitCount}</div>
+      <div class="kpi-sub">В наявності / ін. склади: ${view.kpis.availableOrOtherCount} · Дефіцит: ${view.kpis.deficitCount}</div>
     </div>
   </div>
 
   <div class="card" style="margin-bottom:20px;">
-    <h2 class="section-title">Потребность по позициям</h2>
+    <h2 class="section-title">Потреба за позиціями</h2>
     <div class="chart-scroll" id="chartContainer"></div>
   </div>
 
   <div class="card">
-    <h2 class="section-title">Реестр дополнений (ТЕ-...)</h2>
-    <input class="search-input" id="searchInput" type="text" placeholder="Поиск по ТЕ-..., клиенту, менеджеру или номенклатуре..." />
+    <h2 class="section-title">Реєстр доповнень (ТЕ-...)</h2>
+    <input class="search-input" id="searchInput" type="text" placeholder="Пошук за ТЕ-..., клієнтом, менеджером або номенклатурою..." />
     <table>
       <thead>
         <tr>
-          <th>Дополнение</th>
-          <th>Клиент / Менеджер</th>
-          <th>Направление / Склад</th>
-          <th>Позиции / Потребность</th>
-          <th>План / Факт / Остаток</th>
+          <th>Доповнення</th>
+          <th>Клієнт / Менеджер</th>
+          <th>Напрямок / Склад</th>
+          <th>Позиції / Потреба</th>
+          <th>План / Факт / Залишок</th>
         </tr>
       </thead>
       <tbody id="tableBody"></tbody>
@@ -235,7 +235,7 @@ export function buildStandaloneHtmlReport(
         row.innerHTML =
           "<div>" + escapeStr(p.product) + "</div>" +
           "<div class='bar-track'><div class='seg-our' style='width:" + ourPct + "%'></div><div class='seg-other' style='width:" + otherPct + "%'></div><div class='seg-def' style='width:" + defPct + "%'></div></div>" +
-          "<div style='text-align:right'><b>" + p.qty_needed.toFixed(2) + "</b> (ост: " + p.remain_buh.toFixed(2) + ")</div>";
+          "<div style='text-align:right'><b>" + p.qty_needed.toFixed(2) + "</b> (зал: " + p.remain_buh.toFixed(2) + ")</div>";
         chartEl.appendChild(row);
       });
 
@@ -263,7 +263,7 @@ export function buildStandaloneHtmlReport(
             "<td>" + escapeStr(s.client) + "<br><span class='meta'>" + escapeStr(s.manager) + "</span></td>" +
             "<td>" + escapeStr(s.lob) + "<br><span class='meta'>" + escapeStr(s.warehouse) + "</span></td>" +
             "<td>" + s.positions_count + " поз. · <b>" + s.total_qty_needed.toFixed(2) + "</b></td>" +
-            "<td>" + fmtMoney(s.planned_amount) + " ₴ / " + fmtMoney(s.actual_payment_amount) + " ₴<br><span class='meta'>Ост: " + fmtMoney(s.remaining_payment) + " ₴ (" + s.payment_percent.toFixed(0) + "%)</span></td>";
+            "<td>" + fmtMoney(s.planned_amount) + " ₴ / " + fmtMoney(s.actual_payment_amount) + " ₴<br><span class='meta'>Зал: " + fmtMoney(s.remaining_payment) + " ₴ (" + s.payment_percent.toFixed(0) + "%)</span></td>";
           tbody.appendChild(tr);
         });
       }

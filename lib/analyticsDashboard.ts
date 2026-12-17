@@ -644,6 +644,7 @@ export const INITIAL_FILTERS: DashboardFilters = {
   availability: "all",
   search: "",
   subgroup: "ALL",
+  documentStatus: "ALL",
   paymentStatus: "ALL",
   contractType: "ALL",
   warehouse: "ALL",
@@ -681,6 +682,9 @@ export function computeDashboardView(
 
   // 1. Apply non-LOB filters first to compute accurate LoB tab counters
   const linesMatchingSecondaryExceptLob = dataset.lines.filter((line) => {
+    if (filters.documentStatus !== "ALL" && line.document_status !== filters.documentStatus) {
+      return false;
+    }
     if (filters.paymentStatus !== "ALL" && line.payment_status !== filters.paymentStatus) {
       return false;
     }
@@ -772,6 +776,7 @@ export function computeDashboardView(
 
   // Compute dynamic dropdown options scoped to the selected LoB (and full dataset for stability)
   const subgroupsSet = new Set<string>();
+  const documentStatusesSet = new Set<string>();
   const warehousesSet = new Set<string>();
   const contractTypesSet = new Set<string>();
   const managersSet = new Set<string>();
@@ -782,6 +787,9 @@ export function computeDashboardView(
     }
     if (line.parent_element && line.parent_element !== UNKNOWN_SUBGROUP) {
       subgroupsSet.add(line.parent_element);
+    }
+    if (line.document_status && line.document_status !== "—") {
+      documentStatusesSet.add(line.document_status);
     }
     if (line.shipping_warehouse && line.shipping_warehouse !== "Не вказано") {
       warehousesSet.add(line.shipping_warehouse);
@@ -1105,6 +1113,9 @@ export function computeDashboardView(
     supplements,
     lobCounters,
     availableSubgroups: Array.from(subgroupsSet).sort((a, b) => a.localeCompare(b, "uk")),
+    availableDocumentStatuses: Array.from(documentStatusesSet).sort((a, b) =>
+      a.localeCompare(b, "uk")
+    ),
     availableWarehouses: Array.from(warehousesSet).sort((a, b) => a.localeCompare(b, "uk")),
     availableContractTypes: Array.from(contractTypesSet).sort((a, b) => a.localeCompare(b, "uk")),
     availableManagers: Array.from(managersSet).sort((a, b) => a.localeCompare(b, "uk")),

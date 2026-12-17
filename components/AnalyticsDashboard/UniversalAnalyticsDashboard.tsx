@@ -159,6 +159,7 @@ export default function UniversalAnalyticsDashboard() {
       filters.availability !== "all" ||
       filters.search.trim() !== "" ||
       filters.subgroup !== "ALL" ||
+      filters.documentStatus !== "ALL" ||
       filters.paymentStatus !== "ALL" ||
       filters.contractType !== "ALL" ||
       filters.warehouse !== "ALL" ||
@@ -186,7 +187,7 @@ export default function UniversalAnalyticsDashboard() {
     if (!view) return [];
     const counts: Record<PaymentStatus, { count: number; planned: number; label: string }> = {
       paid: { count: 0, planned: 0, label: "Оплачено / Кредит 100%" },
-      partial: { count: 0, planned: 0, label: "Частично оплачено" },
+      partial: { count: 0, planned: 0, label: "Частково оплачено" },
       unpaid: { count: 0, planned: 0, label: "Не оплачено" },
     };
     view.supplements.forEach((s) => {
@@ -221,15 +222,15 @@ export default function UniversalAnalyticsDashboard() {
       <div className={styles.dashboardRoot}>
         <div className={styles.errorBox}>
           <span>
-            Не удалось загрузить аналитические данные API:{" "}
-            {error?.message || "Неизвестная ошибка"}
+            Не вдалося завантажити аналітичні дані API:{" "}
+            {error?.message || "Невідома помилка"}
           </span>
           <button
             type="button"
             className={styles.actionBtn}
             onClick={() => refetch()}
           >
-            <RefreshCw size={15} /> Повторить
+            <RefreshCw size={15} /> Повторити
           </button>
         </div>
       </div>
@@ -238,7 +239,7 @@ export default function UniversalAnalyticsDashboard() {
 
   const fetchedDateFormatted = new Date(dataset.fetchedAt).toLocaleString("uk-UA");
   const breakdownLabel =
-    filters.lineOfBusiness === "ALL" ? "по направлениям" : "по подгруппам";
+    filters.lineOfBusiness === "ALL" ? "за напрямками" : "за підгрупами";
 
   return (
     <div
@@ -252,19 +253,19 @@ export default function UniversalAnalyticsDashboard() {
         <div className={styles.titleGroup}>
           <div className={styles.titleRow}>
             <h1 className={styles.pageTitle}>
-              Аналитика заявок, потребностей, остатков и оплат
+              Аналітика заявок, потреб, залишків та оплат
             </h1>
             <span className={styles.liveBadge}>
-              API проекта · {dataset.dataCoverage.orderLinesTotal} позиций
+              API проєкту · {dataset.dataCoverage.orderLinesTotal} позицій
             </span>
           </div>
           <div className={styles.metaRow}>
             <span className={styles.metaItem}>
               <CalendarClock size={14} />
-              Данные на: {fetchedDateFormatted}
+              Дані на: {fetchedDateFormatted}
             </span>
             <span className={styles.metaItem}>
-              Дополнений в API: {dataset.dataCoverage.contractsTotal} · Остатки:{" "}
+              Доповнень в API: {dataset.dataCoverage.contractsTotal} · Залишки:{" "}
               {dataset.dataCoverage.productsWithStockTotal} номенкл.
             </span>
           </div>
@@ -278,7 +279,7 @@ export default function UniversalAnalyticsDashboard() {
             disabled={isFetching}
           >
             <RefreshCw size={15} />
-            <span>{isFetching ? "Обновление..." : "Обновить"}</span>
+            <span>{isFetching ? "Оновлення..." : "Оновити"}</span>
           </button>
           <button
             type="button"
@@ -286,7 +287,7 @@ export default function UniversalAnalyticsDashboard() {
             onClick={handleToggleFullscreen}
           >
             {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-            <span>{isFullscreen ? "Выйти из экрана" : "На весь экран"}</span>
+            <span>{isFullscreen ? "Вийти з екрана" : "На весь екран"}</span>
           </button>
           <button
             type="button"
@@ -296,14 +297,14 @@ export default function UniversalAnalyticsDashboard() {
             }
           >
             <Download size={15} />
-            <span>Скачать HTML</span>
+            <span>Завантажити HTML</span>
           </button>
         </div>
       </header>
 
       {/* ─── Main Line of Business Filter ─────────────────────────── */}
-      <section className={styles.lobBar} aria-label="Вид деятельности">
-        <span className={styles.lobLabel}>Вид деятельности:</span>
+      <section className={styles.lobBar} aria-label="Вид діяльності">
+        <span className={styles.lobLabel}>Вид діяльності:</span>
         <button
           type="button"
           className={`${styles.lobTab} ${
@@ -311,7 +312,7 @@ export default function UniversalAnalyticsDashboard() {
           }`}
           onClick={() => handleSelectLob("ALL")}
         >
-          <span>Все направления</span>
+          <span>Усі напрямки</span>
           <span className={styles.lobCount}>{totalAllSupplementsCount}</span>
         </button>
 
@@ -334,11 +335,11 @@ export default function UniversalAnalyticsDashboard() {
       </section>
 
       {/* ─── 5 KPI Cards (xl:grid-cols-5) ─────────────────────────── */}
-      <section className={styles.kpiGrid} aria-label="Ключевые показатели">
-        {/* 1. Активные дополнения */}
+      <section className={styles.kpiGrid} aria-label="Ключові показники">
+        {/* 1. Активні доповнення */}
         <article className={styles.kpiCard}>
           <div className={styles.kpiHeader}>
-            <span className={styles.kpiTitle}>Активные дополнения (ТЕ-...)</span>
+            <span className={styles.kpiTitle}>Активні доповнення (ТЕ-...)</span>
             <span className={styles.kpiIcon}>
               <FileText size={16} />
             </span>
@@ -347,17 +348,17 @@ export default function UniversalAnalyticsDashboard() {
             {view.kpis.activeSupplementsCount}
           </div>
           <div className={styles.kpiSub}>
-            Клиентов: <b>{view.kpis.uniqueClientsCount}</b> · Уник. позиций:{" "}
+            Клієнтів: <b>{view.kpis.uniqueClientsCount}</b> · Унік. позицій:{" "}
             <b>{view.kpis.totalPositionsCount}</b>
             <br />
-            Сводный план: <b>{formatMoney(view.kpis.totalPlannedAmount)} ₴</b>
+            Зведений план: <b>{formatMoney(view.kpis.totalPlannedAmount)} ₴</b>
           </div>
         </article>
 
-        {/* 2. Объём / потребность */}
+        {/* 2. Обсяг / потреба */}
         <article className={styles.kpiCard}>
           <div className={styles.kpiHeader}>
-            <span className={styles.kpiTitle}>Объём / потребность</span>
+            <span className={styles.kpiTitle}>Обсяг / потреба</span>
             <span className={styles.kpiIcon}>
               <Layers size={16} />
             </span>
@@ -365,7 +366,7 @@ export default function UniversalAnalyticsDashboard() {
           <div className={styles.kpiValue}>
             {formatQty(view.kpis.totalQtyNeeded)}
           </div>
-          <div className={styles.kpiSub}>Разбивка {breakdownLabel} (без 0)</div>
+          <div className={styles.kpiSub}>Розбивка {breakdownLabel} (без 0)</div>
           {view.kpis.volumeBreakdownByGroup.length > 0 && (
             <div className={styles.kpiBreakdownList}>
               {view.kpis.volumeBreakdownByGroup.map((grp) => (
@@ -382,10 +383,10 @@ export default function UniversalAnalyticsDashboard() {
           )}
         </article>
 
-        {/* 3. Плановая сумма */}
+        {/* 3. Планова сума */}
         <article className={styles.kpiCard}>
           <div className={styles.kpiHeader}>
-            <span className={styles.kpiTitle}>Плановая сумма</span>
+            <span className={styles.kpiTitle}>Планова сума</span>
             <span className={styles.kpiIcon}>
               <CreditCard size={16} />
             </span>
@@ -393,7 +394,7 @@ export default function UniversalAnalyticsDashboard() {
           <div className={styles.kpiValue}>
             {formatMoney(view.kpis.totalPlannedAmount)} ₴
           </div>
-          <div className={styles.kpiSub}>По активным дополнениям выборки</div>
+          <div className={styles.kpiSub}>За активними доповненнями вибірки</div>
           {view.kpis.contractTypeBreakdown.length > 0 && (
             <div className={styles.kpiBreakdownList}>
               {view.kpis.contractTypeBreakdown.map((ct) => (
@@ -410,10 +411,10 @@ export default function UniversalAnalyticsDashboard() {
           )}
         </article>
 
-        {/* 4. Фактически оплачено */}
+        {/* 4. Фактично оплачено */}
         <article className={styles.kpiCard}>
           <div className={styles.kpiHeader}>
-            <span className={styles.kpiTitle}>Фактически оплачено</span>
+            <span className={styles.kpiTitle}>Фактично оплачено</span>
             <span className={styles.kpiIcon}>
               <Wallet size={16} />
             </span>
@@ -428,9 +429,9 @@ export default function UniversalAnalyticsDashboard() {
             />
           </div>
           <div className={styles.kpiSub}>
-            Выполнение: <b>{view.kpis.paymentPercent.toFixed(1)}%</b>
+            Виконання: <b>{view.kpis.paymentPercent.toFixed(1)}%</b>
             <br />
-            Остаток к оплате:{" "}
+            Залишок до оплати:{" "}
             <b
               className={
                 view.kpis.remainingPaymentAmount > 0
@@ -443,10 +444,10 @@ export default function UniversalAnalyticsDashboard() {
           </div>
         </article>
 
-        {/* 5. Наличие и дефицит позиций */}
+        {/* 5. Наявність і дефіцит позицій */}
         <article className={styles.kpiCard}>
           <div className={styles.kpiHeader}>
-            <span className={styles.kpiTitle}>Наличие и дефицит</span>
+            <span className={styles.kpiTitle}>Наявність і дефіцит</span>
             <span className={styles.kpiIcon}>
               <Package size={16} />
             </span>
@@ -456,14 +457,14 @@ export default function UniversalAnalyticsDashboard() {
           </div>
           <div className={styles.kpiSub}>
             <span className={styles.textSuccess}>
-              В наличии / др. склады: <b>{view.kpis.availableOrOtherCount}</b>
+              В наявності / ін. склади: <b>{view.kpis.availableOrOtherCount}</b>
             </span>{" "}
             <span style={{ opacity: 0.7 }}>
-              (наш: {view.kpis.inStockCount} · др.: {view.kpis.otherWarehousesCount})
+              (наш: {view.kpis.inStockCount} · ін.: {view.kpis.otherWarehousesCount})
             </span>
             <br />
             <span className={styles.textDanger}>
-              Дефицит / нет нигде: <b>{view.kpis.deficitCount}</b>
+              Дефіцит / немає ніде: <b>{view.kpis.deficitCount}</b>
             </span>
           </div>
           {view.kpis.availabilityBreakdownByGroup.length > 0 && (
@@ -490,21 +491,21 @@ export default function UniversalAnalyticsDashboard() {
       </section>
 
       {/* ─── Filters & Search Bar ─────────────────────────────────── */}
-      <section className={styles.filtersPanel} aria-label="Фильтры и поиск">
+      <section className={styles.filtersPanel} aria-label="Фільтри та пошук">
         <div className={styles.filtersTopRow}>
           <div
             className={styles.availabilityTabs}
             role="group"
-            aria-label="Фильтр наличия и дефицита"
+            aria-label="Фільтр наявності та дефіциту"
           >
             {(
               [
-                { id: "all", label: "Все позиции" },
+                { id: "all", label: "Усі позиції" },
                 {
                   id: "in_stock_or_other",
-                  label: "Есть в наличии / на др. складах",
+                  label: "Є в наявності / на ін. складах",
                 },
-                { id: "deficit", label: "Нет в наличии / дефицит" },
+                { id: "deficit", label: "Немає в наявності / дефіцит" },
               ] as { id: AvailabilityFilter; label: string }[]
             ).map((tab) => {
               const active = filters.availability === tab.id;
@@ -534,7 +535,7 @@ export default function UniversalAnalyticsDashboard() {
             <input
               type="text"
               className={styles.searchInput}
-              placeholder="Поиск: номенклатура / гибрид, клиент, ТЕ-..., менеджер..."
+              placeholder="Пошук: номенклатура / гібрид, клієнт, ТЕ-..., менеджер..."
               value={filters.search}
               onChange={(e) =>
                 setFilters((prev) => ({ ...prev, search: e.target.value }))
@@ -545,7 +546,7 @@ export default function UniversalAnalyticsDashboard() {
                 type="button"
                 className={styles.searchClear}
                 onClick={() => setFilters((prev) => ({ ...prev, search: "" }))}
-                aria-label="Очистить поиск"
+                aria-label="Очистити пошук"
               >
                 <X size={15} />
               </button>
@@ -557,7 +558,7 @@ export default function UniversalAnalyticsDashboard() {
           {view.availableSubgroups.length > 0 && (
             <div className={styles.filterField}>
               <label className={styles.filterLabel} htmlFor="filter-subgroup">
-                Культура / подгруппа
+                Культура / підгрупа
               </label>
               <select
                 id="filter-subgroup"
@@ -567,10 +568,36 @@ export default function UniversalAnalyticsDashboard() {
                   setFilters((prev) => ({ ...prev, subgroup: e.target.value }))
                 }
               >
-                <option value="ALL">Все подгруппы</option>
+                <option value="ALL">Усі підгрупи</option>
                 {view.availableSubgroups.map((sg) => (
                   <option key={sg} value={sg}>
                     {sg}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {view.availableDocumentStatuses.length > 0 && (
+            <div className={styles.filterField}>
+              <label className={styles.filterLabel} htmlFor="filter-doc-status">
+                Статус документа
+              </label>
+              <select
+                id="filter-doc-status"
+                className={styles.filterSelect}
+                value={filters.documentStatus}
+                onChange={(e) =>
+                  setFilters((prev) => ({
+                    ...prev,
+                    documentStatus: e.target.value,
+                  }))
+                }
+              >
+                <option value="ALL">Усі статуси документа</option>
+                {view.availableDocumentStatuses.map((ds) => (
+                  <option key={ds} value={ds}>
+                    {ds}
                   </option>
                 ))}
               </select>
@@ -592,16 +619,16 @@ export default function UniversalAnalyticsDashboard() {
                 }))
               }
             >
-              <option value="ALL">Все статусы</option>
+              <option value="ALL">Усі статуси</option>
               <option value="paid">Оплачено / Кредит 100%</option>
-              <option value="partial">Частично</option>
+              <option value="partial">Частково</option>
               <option value="unpaid">Не оплачено</option>
             </select>
           </div>
 
           <div className={styles.filterField}>
             <label className={styles.filterLabel} htmlFor="filter-contract-type">
-              Тип договора
+              Тип договору
             </label>
             <select
               id="filter-contract-type"
@@ -611,7 +638,7 @@ export default function UniversalAnalyticsDashboard() {
                 setFilters((prev) => ({ ...prev, contractType: e.target.value }))
               }
             >
-              <option value="ALL">Все типы договоров</option>
+              <option value="ALL">Усі типи договорів</option>
               {view.availableContractTypes.map((ct) => (
                 <option key={ct} value={ct}>
                   {ct}
@@ -622,7 +649,7 @@ export default function UniversalAnalyticsDashboard() {
 
           <div className={styles.filterField}>
             <label className={styles.filterLabel} htmlFor="filter-warehouse">
-              Склад остатков / отгрузки
+              Склад залишків / відвантаження
             </label>
             <select
               id="filter-warehouse"
@@ -632,7 +659,7 @@ export default function UniversalAnalyticsDashboard() {
                 setFilters((prev) => ({ ...prev, warehouse: e.target.value }))
               }
             >
-              <option value="ALL">Все склады</option>
+              <option value="ALL">Усі склади</option>
               {view.availableWarehouses.map((wh) => (
                 <option key={wh} value={wh}>
                   {wh}
@@ -653,7 +680,7 @@ export default function UniversalAnalyticsDashboard() {
                 setFilters((prev) => ({ ...prev, manager: e.target.value }))
               }
             >
-              <option value="ALL">Все менеджеры</option>
+              <option value="ALL">Усі менеджери</option>
               {view.availableManagers.map((m) => (
                 <option key={m} value={m}>
                   {m}
@@ -669,7 +696,7 @@ export default function UniversalAnalyticsDashboard() {
             disabled={!hasActiveFilters}
           >
             <RotateCcw size={14} />
-            <span>Сбросить фильтры</span>
+            <span>Скинути фільтри</span>
           </button>
         </div>
 
@@ -682,7 +709,7 @@ export default function UniversalAnalyticsDashboard() {
                 setFilters((prev) => ({ ...prev, selectedProduct: null }))
               }
             >
-              <span>Фильтр по позиции: {filters.selectedProduct}</span>
+              <span>Фільтр за позицією: {filters.selectedProduct}</span>
               <X size={14} />
             </button>
           </div>
@@ -697,10 +724,10 @@ export default function UniversalAnalyticsDashboard() {
             <div>
               <h2 className={styles.sectionTitle}>
                 <BarChart3 size={18} />
-                Потребность и обеспеченность по позициям ({view.products.length})
+                Потреба та забезпеченість за позиціями ({view.products.length})
               </h2>
               <div className={styles.sectionHint}>
-                Клик по строке фильтрует дашборд (повторный клик сбрасывает)
+                Клік по рядку фільтрує дашборд (повторний клік скидає)
               </div>
             </div>
             <div className={styles.legendRow}>
@@ -710,18 +737,18 @@ export default function UniversalAnalyticsDashboard() {
               </span>
               <span className={styles.legendItem}>
                 <span className={`${styles.legendDot} ${styles.dotOther}`} />
-                Др. склады
+                Ін. склади
               </span>
               <span className={styles.legendItem}>
                 <span className={`${styles.legendDot} ${styles.dotDeficit}`} />
-                Дефицит
+                Дефіцит
               </span>
             </div>
           </div>
 
           {view.products.length === 0 ? (
             <div className={styles.emptyState}>
-              Нет позиций, соответствующих выбранным фильтрам
+              Немає позицій, що відповідають обраним фільтрам
             </div>
           ) : (
             <div className={styles.horizontalChartScroll}>
@@ -775,7 +802,7 @@ export default function UniversalAnalyticsDashboard() {
                       <div className={styles.chartMetricsSub}>
                         наш: {formatQty(prod.remain_buh)}
                         {prod.available_other_total > 0
-                          ? ` · др.: ${formatQty(prod.available_other_total)}`
+                          ? ` · ін.: ${formatQty(prod.available_other_total)}`
                           : ""}
                         {prod.deficit_qty > 0
                           ? ` · деф.: ${formatQty(prod.deficit_qty)}`
@@ -794,12 +821,12 @@ export default function UniversalAnalyticsDashboard() {
           <div className={styles.sectionCard}>
             <div className={styles.sectionHeader}>
               <h2 className={styles.sectionTitle}>
-                Разбивка {breakdownLabel}
+                Розбивка {breakdownLabel}
               </h2>
-              <span className={styles.sectionHint}>Клик — фильтр</span>
+              <span className={styles.sectionHint}>Клік — фільтр</span>
             </div>
             {view.kpis.volumeBreakdownByGroup.length === 0 ? (
-              <div className={styles.emptyState}>Нет данных</div>
+              <div className={styles.emptyState}>Немає даних</div>
             ) : (
               <div className={styles.miniBarList}>
                 {view.kpis.volumeBreakdownByGroup.map((grp) => {
@@ -847,11 +874,11 @@ export default function UniversalAnalyticsDashboard() {
 
           <div className={styles.sectionCard}>
             <div className={styles.sectionHeader}>
-              <h2 className={styles.sectionTitle}>Статусы оплат</h2>
-              <span className={styles.sectionHint}>Клик — фильтр</span>
+              <h2 className={styles.sectionTitle}>Статуси оплат</h2>
+              <span className={styles.sectionHint}>Клік — фільтр</span>
             </div>
             {paymentStatusBreakdown.length === 0 ? (
-              <div className={styles.emptyState}>Нет данных</div>
+              <div className={styles.emptyState}>Немає даних</div>
             ) : (
               <div className={styles.miniBarList}>
                 {paymentStatusBreakdown.map((item) => {
@@ -906,25 +933,25 @@ export default function UniversalAnalyticsDashboard() {
       </section>
 
       {/* ─── Supplements Registry (One row = One supplement) ─────── */}
-      <section className={styles.sectionCard} aria-label="Реестр дополнений">
+      <section className={styles.sectionCard} aria-label="Реєстр доповнень">
         <div className={styles.registryControls}>
           <div>
             <h2 className={styles.sectionTitle}>
-              Реестр дополнений ({sortedSupplements.length})
+              Реєстр доповнень ({sortedSupplements.length})
             </h2>
             <div className={styles.sectionHint}>
-              Одна строка = одно дополнение · Нажмите на номер ТЕ-... или
-              клиента, чтобы открыть карточку
+              Один рядок = одне доповнення · Натисніть на номер ТЕ-... або
+              клієнта, щоб відкрити картку
             </div>
           </div>
 
           <div className={styles.sortGroup}>
             {(
               [
-                { key: "planned", label: "По сумме" },
-                { key: "qty", label: "По объёму" },
-                { key: "payment", label: "По % оплаты" },
-                { key: "supplement", label: "По № ТЕ" },
+                { key: "planned", label: "За сумою" },
+                { key: "qty", label: "За обсягом" },
+                { key: "payment", label: "За % оплати" },
+                { key: "supplement", label: "За № ТЕ" },
               ] as { key: SortKey; label: string }[]
             ).map((btn) => (
               <button
@@ -943,18 +970,18 @@ export default function UniversalAnalyticsDashboard() {
 
         {sortedSupplements.length === 0 ? (
           <div className={styles.emptyState}>
-            Дополнений по выбранным критериям не найдено
+            Доповнень за обраними критеріями не знайдено
           </div>
         ) : (
           <>
             <table className={styles.desktopTable}>
               <thead>
                 <tr>
-                  <th className={styles.colSupp}>Дополнение</th>
-                  <th className={styles.colClient}>Клиент и менеджер</th>
-                  <th className={styles.colLob}>Направление и склад</th>
-                  <th className={styles.colQty}>Потребность и наличие</th>
-                  <th className={styles.colFinance}>Договор и оплата</th>
+                  <th className={styles.colSupp}>Доповнення</th>
+                  <th className={styles.colClient}>Клієнт і менеджер</th>
+                  <th className={styles.colLob}>Напрямок і склад</th>
+                  <th className={styles.colQty}>Потреба та наявність</th>
+                  <th className={styles.colFinance}>Договір та оплата</th>
                 </tr>
               </thead>
               <tbody>
@@ -975,19 +1002,19 @@ export default function UniversalAnalyticsDashboard() {
                   const availBadge =
                     row.availability_summary === "in_stock" ? (
                       <span className={`${styles.statusPill} ${styles.pillSuccess}`}>
-                        <CheckCircle2 size={11} /> В наличии
+                        <CheckCircle2 size={11} /> В наявності
                       </span>
                     ) : row.availability_summary === "other_warehouses" ? (
                       <span className={`${styles.statusPill} ${styles.pillInfo}`}>
-                        На др. складах
+                        На ін. складах
                       </span>
                     ) : row.availability_summary === "partial_deficit" ? (
                       <span className={`${styles.statusPill} ${styles.pillWarn}`}>
-                        Частично дефицит ({row.deficit_positions}/{row.positions_count})
+                        Частково дефіцит ({row.deficit_positions}/{row.positions_count})
                       </span>
                     ) : (
                       <span className={`${styles.statusPill} ${styles.pillDanger}`}>
-                        <AlertTriangle size={11} /> Дефицит
+                        <AlertTriangle size={11} /> Дефіцит
                       </span>
                     );
 
@@ -1061,7 +1088,7 @@ export default function UniversalAnalyticsDashboard() {
                         </div>
                         <div className={styles.cellSub}>
                           Факт: {formatMoney(row.actual_payment_amount)} ₴ (
-                          {row.payment_percent.toFixed(0)}%) · Ост.:{" "}
+                          {row.payment_percent.toFixed(0)}%) · Зал.:{" "}
                           {formatMoney(row.remaining_payment)} ₴ ·{" "}
                           {row.contract_type}
                         </div>
@@ -1126,7 +1153,7 @@ export default function UniversalAnalyticsDashboard() {
                   </div>
                   <div className={styles.finRow}>
                     <span>
-                      Потребность: <b>{formatQty(row.total_qty_needed)}</b> (
+                      Потреба: <b>{formatQty(row.total_qty_needed)}</b> (
                       {row.positions_count} поз.)
                     </span>
                     <span>
@@ -1135,7 +1162,7 @@ export default function UniversalAnalyticsDashboard() {
                   </div>
                   <div className={styles.cellSub}>
                     Оплачено: {formatMoney(row.actual_payment_amount)} ₴ (
-                    {row.payment_percent.toFixed(0)}%) · Остаток:{" "}
+                    {row.payment_percent.toFixed(0)}%) · Залишок:{" "}
                     {formatMoney(row.remaining_payment)} ₴
                   </div>
                 </div>
@@ -1149,7 +1176,7 @@ export default function UniversalAnalyticsDashboard() {
                   className={styles.actionBtn}
                   onClick={() => setVisibleLimit(sortedSupplements.length)}
                 >
-                  Показать все ({sortedSupplements.length})
+                  Показати всі ({sortedSupplements.length})
                 </button>
               </div>
             )}

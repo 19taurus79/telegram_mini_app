@@ -50,6 +50,13 @@ export function normalizeTextKey(value?: string | null): string {
   return (value || "").trim().toLowerCase().replace(/\s+/g, " ");
 }
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isUuid(value?: string | null): boolean {
+  return UUID_REGEX.test((value || "").trim());
+}
+
 export function cleanText(value?: string | null, fallback = ""): string {
   const trimmed = (value || "").trim();
   return trimmed || fallback;
@@ -95,7 +102,7 @@ export function sortLinesOfBusiness(lobs: Iterable<string>): string[] {
 }
 
 function buildProductNameFromDetail(detail: OrdersDetails): string {
-  if (detail.product && detail.product.trim()) {
+  if (detail.product && detail.product.trim() && !isUuid(detail.product)) {
     return detail.product.trim();
   }
   return [detail.nomenclature, detail.party_sign, detail.buying_season]
@@ -195,12 +202,16 @@ export async function fetchUniversalAnalyticsDataset(
     }
   });
 
-  // Map catalog products by normalized product name
+  // Map catalog products by normalized product name and by UUID
   const catalogByProductKey = new Map<string, Product>();
+  const catalogById = new Map<string, Product>();
   allProducts.forEach((p) => {
     const key = normalizeTextKey(p.product);
     if (key && !catalogByProductKey.has(key)) {
       catalogByProductKey.set(key, p);
+    }
+    if (p.id) {
+      catalogById.set(p.id.trim().toLowerCase(), p);
     }
   });
 
@@ -311,7 +322,28 @@ export async function fetchUniversalAnalyticsDataset(
 
   rawOrders.forEach((ord, index) => {
     const supplement = cleanText(ord.contract_supplement);
-    const productName = cleanText(ord.product || ord.nomenclature);
+    const rawProduct = cleanText(ord.product);
+    const rawIsUuid = isUuid(rawProduct);
+    const catalogByUuid = rawIsUuid
+      ? catalogById.get(rawProduct.toLowerCase())
+      : undefined;
+    const builtName = [ord.nomenclature, ord.party_sign, ord.buying_season]
+      .map((p) => cleanText(p))
+      .filter(Boolean)
+      .join(" ");
+    const nomName = cleanText(ord.nomenclature);
+
+    const candidateNames = [
+      catalogByUuid?.product ? cleanText(catalogByUuid.product) : "",
+      builtName,
+      nomName,
+      rawIsUuid ? "" : rawProduct,
+    ].filter(Boolean);
+
+    const matchedStockName = candidateNames.find(
+      (name) => Boolean(stockByProduct[normalizeTextKey(name)])
+    );
+    const productName = matchedStockName || candidateNames[0] || rawProduct;
     if (!supplement || !productName) return;
 
     const suppKey = normalizeTextKey(supplement);
@@ -319,7 +351,7 @@ export async function fetchUniversalAnalyticsDataset(
 
     const contract = contractsBySupplement.get(suppKey);
     const prodKey = normalizeTextKey(productName);
-    const catalog = catalogByProductKey.get(prodKey);
+    const catalog = catalogByUuid || catalogByProductKey.get(prodKey);
 
     const qtyDifferent = parseNumeric(ord.different);
     const qtyPlan = parseNumeric(ord.plan);
@@ -355,7 +387,7 @@ export async function fetchUniversalAnalyticsDataset(
       line_of_business: lineOfBusiness,
       parent_element: parentElement,
       product: productName,
-      product_id: catalog?.id || null,
+      product_id: catalog?.id || (rawIsUuid ? rawProduct : null),
       nomenclature: cleanText(ord.nomenclature, productName),
       party_sign: cleanText(ord.party_sign),
       buying_season: cleanText(ord.buying_season),

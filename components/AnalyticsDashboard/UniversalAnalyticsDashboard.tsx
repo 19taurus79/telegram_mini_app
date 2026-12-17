@@ -186,7 +186,8 @@ export default function UniversalAnalyticsDashboard() {
   const paymentStatusBreakdown = useMemo(() => {
     if (!view) return [];
     const counts: Record<PaymentStatus, { count: number; planned: number; label: string }> = {
-      paid: { count: 0, planned: 0, label: "Оплачено / Кредит 100%" },
+      paid: { count: 0, planned: 0, label: "Оплачено (≥90%)" },
+      credit_100: { count: 0, planned: 0, label: "Кредит 100%" },
       partial: { count: 0, planned: 0, label: "Частково оплачено" },
       unpaid: { count: 0, planned: 0, label: "Не оплачено" },
     };
@@ -441,6 +442,14 @@ export default function UniversalAnalyticsDashboard() {
             >
               {formatMoney(view.kpis.remainingPaymentAmount)} ₴
             </b>
+            {view.kpis.creditCoveredAmount > 0 && (
+              <>
+                <br />
+                Кредитом: <b>{formatMoney(view.kpis.creditCoveredAmount)} ₴</b> ·
+                По передопл.:{" "}
+                <b>{formatMoney(view.kpis.prepaymentRemainingAmount)} ₴</b>
+              </>
+            )}
           </div>
         </article>
 
@@ -620,7 +629,8 @@ export default function UniversalAnalyticsDashboard() {
               }
             >
               <option value="ALL">Усі статуси</option>
-              <option value="paid">Оплачено / Кредит 100%</option>
+              <option value="paid">Оплачено грошима</option>
+              <option value="credit_100">Кредит 100%</option>
               <option value="partial">Частково</option>
               <option value="unpaid">Не оплачено</option>
             </select>
@@ -890,7 +900,7 @@ export default function UniversalAnalyticsDashboard() {
                   const barClass =
                     item.status === "paid"
                       ? styles.segOur
-                      : item.status === "partial"
+                      : item.status === "credit_100" || item.status === "partial"
                       ? styles.segOther
                       : styles.segDeficit;
 
@@ -989,15 +999,19 @@ export default function UniversalAnalyticsDashboard() {
                   const payPillClass =
                     row.payment_status === "paid"
                       ? styles.pillSuccess
+                      : row.payment_status === "credit_100"
+                      ? styles.pillInfo
                       : row.payment_status === "partial"
                       ? styles.pillWarn
                       : styles.pillDanger;
                   const payLabel =
                     row.payment_status === "paid"
-                      ? "Оплачено"
+                      ? `Оплачено (${row.payment_percent.toFixed(0)}%)`
+                      : row.payment_status === "credit_100"
+                      ? "Кредит 100%"
                       : row.payment_status === "partial"
-                      ? "Частично"
-                      : "Не оплачено";
+                      ? `Частково (${row.payment_percent.toFixed(0)}%)`
+                      : "Не оплачено (0%)";
 
                   const availBadge =
                     row.availability_summary === "in_stock" ? (
@@ -1089,8 +1103,12 @@ export default function UniversalAnalyticsDashboard() {
                         <div className={styles.cellSub}>
                           Факт: {formatMoney(row.actual_payment_amount)} ₴ (
                           {row.payment_percent.toFixed(0)}%) · Зал.:{" "}
-                          {formatMoney(row.remaining_payment)} ₴ ·{" "}
-                          {row.contract_type}
+                          {formatMoney(row.remaining_payment)} ₴
+                          <br />
+                          <b>{row.contract_terms_label}</b>
+                          {!row.is_credit_100 &&
+                            row.loan_percentage > 0 &&
+                            ` (передопл.: ${formatMoney(row.prepayment_required_amount)} ₴)`}
                         </div>
                       </td>
                     </tr>
@@ -1123,16 +1141,20 @@ export default function UniversalAnalyticsDashboard() {
                       className={`${styles.statusPill} ${
                         row.payment_status === "paid"
                           ? styles.pillSuccess
+                          : row.payment_status === "credit_100"
+                          ? styles.pillInfo
                           : row.payment_status === "partial"
                           ? styles.pillWarn
                           : styles.pillDanger
                       }`}
                     >
                       {row.payment_status === "paid"
-                        ? "Оплачено"
+                        ? `Оплачено (${row.payment_percent.toFixed(0)}%)`
+                        : row.payment_status === "credit_100"
+                        ? "Кредит 100%"
                         : row.payment_status === "partial"
-                        ? "Частично"
-                        : "Не оплачено"}
+                        ? `Частково (${row.payment_percent.toFixed(0)}%)`
+                        : "Не оплачено (0%)"}
                     </span>
                   </div>
                   <button
@@ -1163,7 +1185,8 @@ export default function UniversalAnalyticsDashboard() {
                   <div className={styles.cellSub}>
                     Оплачено: {formatMoney(row.actual_payment_amount)} ₴ (
                     {row.payment_percent.toFixed(0)}%) · Залишок:{" "}
-                    {formatMoney(row.remaining_payment)} ₴
+                    {formatMoney(row.remaining_payment)} ₴ ·{" "}
+                    <b>{row.contract_terms_label}</b>
                   </div>
                 </div>
               ))}

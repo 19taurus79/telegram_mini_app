@@ -1,6 +1,6 @@
 import type { AvailableStock, ClientAddress } from "./types";
 
-export type PaymentStatus = "paid" | "partial" | "unpaid";
+export type PaymentStatus = "paid" | "credit_100" | "partial" | "unpaid";
 
 export type AvailabilityFilter = "all" | "in_stock_or_other" | "deficit";
 
@@ -111,10 +111,14 @@ export interface AggregatedSupplementRow {
   document_status: string;
   delivery_status: string;
   contract_type: string;
+  contract_terms_label: string;
   loan_percentage: number;
+  is_credit_100: boolean;
   planned_amount: number;
   actual_payment_amount: number;
   remaining_payment: number;
+  prepayment_required_amount: number;
+  prepayment_remaining_amount: number;
   payment_percent: number;
   payment_status: PaymentStatus;
   positions_count: number;
@@ -144,6 +148,9 @@ export interface DashboardKPIs {
   totalPlannedAmount: number;
   totalActualPaidAmount: number;
   remainingPaymentAmount: number;
+  creditCoveredAmount: number;
+  prepaymentRequiredAmount: number;
+  prepaymentRemainingAmount: number;
   paymentPercent: number;
   inStockCount: number;
   otherWarehousesCount: number;

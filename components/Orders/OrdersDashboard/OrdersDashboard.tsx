@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Responsive, WidthProvider, Layout, Layouts } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
@@ -53,6 +53,8 @@ export default function OrdersDashboard({ initData }: OrdersDashboardProps) {
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [selectedWarehouse, setSelectedWarehouse] = useState<string>("");
   const [selectedManager, setSelectedManager] = useState<string>("");
+  const appliedUrlClientRef = useRef(false);
+  const appliedUrlContractRef = useRef(false);
   
   const effectiveInitData = useInitData() || initData;
 
@@ -150,8 +152,11 @@ export default function OrdersDashboard({ initData }: OrdersDashboardProps) {
       }
     }
 
+    const params = new URLSearchParams(window.location.search);
+    const hasUrlSelection = Boolean(params.get("client") || params.get("contract"));
+
     const savedState = localStorage.getItem(STORAGE_STATE_KEY);
-    if (savedState) {
+    if (savedState && !hasUrlSelection) {
         try {
             const parsedState = JSON.parse(savedState);
             if (parsedState.selectedClients) setSelectedClients(parsedState.selectedClients);
@@ -164,6 +169,39 @@ export default function OrdersDashboard({ initData }: OrdersDashboardProps) {
         }
     }
   }, []);
+
+  // Pre-select client & contract when navigated from Analytics (/orders?client=...&contract=...)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const urlClient = params.get("client")?.trim().toLowerCase();
+    const urlContract = params.get("contract")?.trim().toLowerCase();
+
+    if (urlClient && !appliedUrlClientRef.current && allClients && allClients.length > 0) {
+      const matchedClient = allClients.find(
+        (c) => c.client?.trim().toLowerCase() === urlClient
+      );
+      if (matchedClient) {
+        setSelectedWarehouse("");
+        setSelectedManager("");
+        setShowAllClients(false);
+        setSelectedClients([matchedClient]);
+      }
+      appliedUrlClientRef.current = true;
+    }
+
+    const contractPool = (contracts && contracts.length > 0) ? contracts : (allContracts || []);
+    if (urlContract && !appliedUrlContractRef.current && contractPool.length > 0) {
+      const matchedContract = contractPool.find(
+        (c) => c.contract_supplement?.trim().toLowerCase() === urlContract
+      );
+      if (matchedContract) {
+        setShowAllContracts(false);
+        setSelectedContracts([matchedContract]);
+        appliedUrlContractRef.current = true;
+      }
+    }
+  }, [allClients, allContracts, contracts]);
 
   // Збереження стану при зміні
   useEffect(() => {

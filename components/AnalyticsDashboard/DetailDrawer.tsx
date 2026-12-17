@@ -295,7 +295,9 @@ export default function DetailDrawer({
                     </div>
                   </div>
                   <Link
-                    href={`/detail/${encodeURIComponent(
+                    href={`/orders?client=${encodeURIComponent(
+                      currentSupplement.client
+                    )}&contract=${encodeURIComponent(
                       currentSupplement.contract_supplement
                     )}`}
                     className={styles.drawerExternalLink}
@@ -342,12 +344,12 @@ export default function DetailDrawer({
 
                 <div className={styles.drawerMetaGrid}>
                   <div className={styles.drawerMetaItem}>
-                    <span className={styles.drawerMetaLabel}>Тип договору</span>
+                    <span className={styles.drawerMetaLabel}>Умови договору</span>
                     <span className={styles.drawerMetaValue}>
-                      {currentSupplement.contract_type}
-                      {currentSupplement.loan_percentage > 0
-                        ? ` (кредит ${currentSupplement.loan_percentage}%)`
-                        : ""}
+                      {currentSupplement.contract_terms_label}
+                      {!currentSupplement.is_credit_100 &&
+                        currentSupplement.loan_percentage > 0 &&
+                        ` (передоплата: ${formatMoney(currentSupplement.prepayment_required_amount)} ₴)`}
                     </span>
                   </div>
                   <div className={styles.drawerMetaItem}>

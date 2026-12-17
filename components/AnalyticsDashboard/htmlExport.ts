@@ -52,6 +52,7 @@ export function buildStandaloneHtmlReport(
       lob: s.line_of_business,
       warehouse: s.shipping_warehouse,
       contract_type: s.contract_type,
+      contract_terms_label: s.contract_terms_label,
       planned_amount: s.planned_amount,
       actual_payment_amount: s.actual_payment_amount,
       remaining_payment: s.remaining_payment,
@@ -146,6 +147,7 @@ export function buildStandaloneHtmlReport(
   th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
   .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
   .b-paid { background: rgba(16,185,129,0.16); color: #34d399; }
+  .b-credit { background: rgba(56,189,248,0.16); color: #38bdf8; }
   .b-partial { background: rgba(245,158,11,0.16); color: #fbbf24; }
   .b-unpaid { background: rgba(239,68,68,0.16); color: #f87171; }
   @media (max-width: 768px) {
@@ -256,14 +258,14 @@ export function buildStandaloneHtmlReport(
         });
         filtered.forEach(function(s) {
           var tr = document.createElement("tr");
-          var badgeClass = s.payment_status === "paid" ? "b-paid" : (s.payment_status === "partial" ? "b-partial" : "b-unpaid");
-          var badgeText = s.payment_status === "paid" ? "Оплачено" : (s.payment_status === "partial" ? "Частково" : "Не оплачено");
+          var badgeClass = s.payment_status === "paid" ? "b-paid" : (s.payment_status === "credit_100" ? "b-credit" : (s.payment_status === "partial" ? "b-partial" : "b-unpaid"));
+          var badgeText = s.payment_status === "paid" ? ("Оплачено (" + s.payment_percent.toFixed(0) + "%)") : (s.payment_status === "credit_100" ? "Кредит 100%" : (s.payment_status === "partial" ? ("Частково (" + s.payment_percent.toFixed(0) + "%)") : "Не оплачено (0%)"));
           tr.innerHTML =
             "<td><b>" + escapeStr(s.contract_supplement) + "</b><br><span class='badge " + badgeClass + "'>" + badgeText + "</span></td>" +
             "<td>" + escapeStr(s.client) + "<br><span class='meta'>" + escapeStr(s.manager) + "</span></td>" +
             "<td>" + escapeStr(s.lob) + "<br><span class='meta'>" + escapeStr(s.warehouse) + "</span></td>" +
             "<td>" + s.positions_count + " поз. · <b>" + s.total_qty_needed.toFixed(2) + "</b></td>" +
-            "<td>" + fmtMoney(s.planned_amount) + " ₴ / " + fmtMoney(s.actual_payment_amount) + " ₴<br><span class='meta'>Зал: " + fmtMoney(s.remaining_payment) + " ₴ (" + s.payment_percent.toFixed(0) + "%)</span></td>";
+            "<td>" + fmtMoney(s.planned_amount) + " ₴ / " + fmtMoney(s.actual_payment_amount) + " ₴<br><span class='meta'>Зал: " + fmtMoney(s.remaining_payment) + " ₴ (" + s.payment_percent.toFixed(0) + "%) · " + escapeStr(s.contract_terms_label || s.contract_type) + "</span></td>";
           tbody.appendChild(tr);
         });
       }

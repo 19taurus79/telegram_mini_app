@@ -74,14 +74,38 @@ export function parseNumeric(value: unknown): number {
   return 0;
 }
 
+export function formatContractTerms(
+  contractType: string,
+  loanPercentage: number
+): string {
+  const pct = Math.max(0, Math.min(100, Math.round(loanPercentage * 10) / 10));
+  if (pct >= 100) {
+    return "Кредит 100%";
+  }
+  if (pct > 0) {
+    const prepayPct = Math.round((100 - pct) * 10) / 10;
+    return `Кредит ${pct}% · Передоплата ${prepayPct}%`;
+  }
+  const cleanType = cleanText(contractType);
+  if (!cleanType || cleanType === "Не вказано") {
+    return "Не вказано";
+  }
+  if (cleanType.toLowerCase().includes("передоплат")) {
+    return "Передоплата 100%";
+  }
+  return cleanType;
+}
+
 export function computePaymentStatus(
   plannedAmount: number,
   actualPaymentAmount: number,
   loanPercentage: number
 ): PaymentStatus {
-  const isCredit100 = loanPercentage === 100;
-  if (isCredit100 || (plannedAmount > 0 && actualPaymentAmount >= plannedAmount * 0.9)) {
+  if (plannedAmount > 0 && actualPaymentAmount >= plannedAmount * 0.9) {
     return "paid";
+  }
+  if (loanPercentage >= 100) {
+    return "credit_100";
   }
   if (actualPaymentAmount > 0) {
     return "partial";
@@ -945,6 +969,9 @@ export function computeDashboardView(
   let totalPlannedAmount = 0;
   let totalActualPaidAmount = 0;
   let totalRemainingAmount = 0;
+  let totalCreditCoveredAmount = 0;
+  let totalPrepaymentRequiredAmount = 0;
+  let totalPrepaymentRemainingAmount = 0;
 
   supplementMap.forEach((suppLines) => {
     const first = suppLines[0];
@@ -952,18 +979,27 @@ export function computeDashboardView(
 
     const planned = first.planned_amount;
     const paid = first.actual_payment_amount;
+    const loanPct = Math.max(0, Math.min(100, first.loan_percentage));
+    const isCredit100 = loanPct >= 100;
     const remaining = Math.max(0, planned - paid);
+    const creditCovered = planned * (loanPct / 100);
+    const prepayRequired = Math.max(0, planned - creditCovered);
+    const prepayRemaining = Math.max(0, prepayRequired - paid);
     const paymentPercent = planned > 0 ? Math.min(100, (paid / planned) * 100) : 0;
 
     totalPlannedAmount += planned;
     totalActualPaidAmount += paid;
     totalRemainingAmount += remaining;
+    totalCreditCoveredAmount += creditCovered;
+    totalPrepaymentRequiredAmount += prepayRequired;
+    totalPrepaymentRemainingAmount += prepayRemaining;
 
     const ct = first.contract_type || "Не вказано";
-    const ctBucket = contractTypeMap.get(ct) || { count: 0, planned_amount: 0 };
+    const termsLabel = formatContractTerms(ct, loanPct);
+    const ctBucket = contractTypeMap.get(termsLabel) || { count: 0, planned_amount: 0 };
     ctBucket.count += 1;
     ctBucket.planned_amount += planned;
-    contractTypeMap.set(ct, ctBucket);
+    contractTypeMap.set(termsLabel, ctBucket);
 
     let inStockPos = 0;
     let otherWhPos = 0;
@@ -1001,10 +1037,14 @@ export function computeDashboardView(
       document_status: first.document_status,
       delivery_status: first.delivery_status,
       contract_type: ct,
-      loan_percentage: first.loan_percentage,
+      contract_terms_label: termsLabel,
+      loan_percentage: loanPct,
+      is_credit_100: isCredit100,
       planned_amount: planned,
       actual_payment_amount: paid,
       remaining_payment: remaining,
+      prepayment_required_amount: prepayRequired,
+      prepayment_remaining_amount: prepayRemaining,
       payment_percent: paymentPercent,
       payment_status: first.payment_status,
       positions_count: suppLines.length,
@@ -1100,6 +1140,9 @@ export function computeDashboardView(
       totalPlannedAmount,
       totalActualPaidAmount,
       remainingPaymentAmount: totalRemainingAmount,
+      creditCoveredAmount: totalCreditCoveredAmount,
+      prepaymentRequiredAmount: totalPrepaymentRequiredAmount,
+      prepaymentRemainingAmount: totalPrepaymentRemainingAmount,
       paymentPercent,
       inStockCount,
       otherWarehousesCount,

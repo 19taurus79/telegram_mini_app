@@ -289,7 +289,7 @@ export function exportAnalyticsToExcel(
       Номенклатура: p.product,
       Напрямок: p.line_of_business,
       "Підгрупа / Культура": p.parent_element,
-      "К-сть ТЕ": p.supplements_count,
+      "К-сть доповнень": p.supplements_count,
       "К-сть клієнтів": p.clients_count,
       "Потреба всього": Math.round(p.qty_needed * 100) / 100,
       "Наш склад (Бух)": Math.round(p.remain_buh * 100) / 100,
@@ -387,7 +387,7 @@ export function buildPrintableAnalyticsHtml(
           <tr>
             <th>Номенклатура</th>
             <th>Напрямок / Підгрупа</th>
-            <th class="num">ТЕ</th>
+            <th class="num">К-сть доповнень</th>
             <th class="num">Потреба</th>
             <th class="num">Наш (Бух)</th>
             <th class="num">Ін. склади</th>

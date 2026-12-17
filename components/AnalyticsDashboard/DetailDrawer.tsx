@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Building2,
   CheckCircle2,
+  Copy,
   ExternalLink,
   FileText,
   MapPin,
@@ -16,6 +17,7 @@ import {
   X,
   AlertTriangle,
 } from "lucide-react";
+import toast from "react-hot-toast";
 import { getOrdersDetailsById } from "@/lib/api";
 import { normalizeTextKey, parseNumeric } from "@/lib/analyticsDashboard";
 import type {
@@ -451,9 +453,25 @@ export default function DetailDrawer({
                         {otherStock.length > 0 && (
                           <div className={styles.drawerOtherWarehouses}>
                             {otherStock.map((av, idx) => (
-                              <span key={`${av.division}-${av.warehouse}-${idx}`} className={styles.whChip}>
-                                {av.division} · {av.warehouse}: {formatQty(av.available)}
-                              </span>
+                              <button
+                                key={`${av.division}-${av.warehouse}-${idx}`}
+                                type="button"
+                                className={styles.whChip}
+                                style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "4px" }}
+                                title={`Копіювати склад: ${av.warehouse}`}
+                                onClick={() => {
+                                  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+                                    navigator.clipboard.writeText(av.warehouse).then(() => {
+                                      toast.success(`Склад скопійовано: ${av.warehouse}`);
+                                    });
+                                  }
+                                }}
+                              >
+                                <span>
+                                  {av.division} · {av.warehouse}: {formatQty(av.available)}
+                                </span>
+                                <Copy size={11} style={{ opacity: 0.7 }} />
+                              </button>
                             ))}
                           </div>
                         )}

@@ -1008,16 +1008,39 @@ export function computeDashboardView(
     let totalQtyMoved = 0;
 
     const lobSetInSupp = new Set<string>();
+    const otherWhMap = new Map<string, AvailableStock>();
 
     suppLines.forEach((line) => {
       totalQtyNeeded += line.qty_needed;
       totalQtyMoved += line.moved_qty;
       lobSetInSupp.add(line.line_of_business);
-      const st = productAvailabilityMap.get(normalizeTextKey(line.product)) || "deficit";
+      const prodKey = normalizeTextKey(line.product);
+      const st = productAvailabilityMap.get(prodKey) || "deficit";
       if (st === "in_stock") inStockPos += 1;
       else if (st === "other_warehouses") otherWhPos += 1;
       else deficitPos += 1;
+
+      const stockInfo = dataset.stockByProduct[prodKey];
+      (stockInfo?.available_stock || []).forEach((av) => {
+        const availQty = parseNumeric(av.available);
+        if (availQty <= 0) return;
+        const whKey = `${cleanText(av.division)}::${cleanText(av.warehouse)}`;
+        const existing = otherWhMap.get(whKey);
+        if (existing) {
+          existing.available += availQty;
+        } else {
+          otherWhMap.set(whKey, {
+            division: cleanText(av.division, "Інший підрозділ"),
+            warehouse: cleanText(av.warehouse, "Склад"),
+            available: availQty,
+          });
+        }
+      });
     });
+
+    const otherWarehousesSummary = Array.from(otherWhMap.values()).sort(
+      (a, b) => b.available - a.available
+    );
 
     let availabilitySummary: SupplementAvailabilitySummary = "in_stock";
     if (deficitPos === suppLines.length) {
@@ -1054,6 +1077,7 @@ export function computeDashboardView(
       in_stock_positions: inStockPos,
       other_warehouse_positions: otherWhPos,
       deficit_positions: deficitPos,
+      other_warehouses_summary: otherWarehousesSummary,
       lines: suppLines,
     });
   });

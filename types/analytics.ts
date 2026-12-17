@@ -128,6 +128,7 @@ export interface AggregatedSupplementRow {
   in_stock_positions: number;
   other_warehouse_positions: number;
   deficit_positions: number;
+  other_warehouses_summary: AvailableStock[];
   lines: AnalyticsOrderLine[];
 }
 

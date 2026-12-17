@@ -6,7 +6,10 @@ import {
   AlertTriangle,
   BarChart3,
   CalendarClock,
+  Check,
   CheckCircle2,
+  ChevronDown,
+  Copy,
   CreditCard,
   Download,
   FileText,
@@ -20,6 +23,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
+import toast from "react-hot-toast";
 import Loader from "@/components/Loader/Loader";
 import {
   computeDashboardView,
@@ -66,6 +70,8 @@ export default function UniversalAnalyticsDashboard() {
   const [sortBy, setSortBy] = useState<SortKey>("planned");
   const [visibleLimit, setVisibleLimit] = useState<number>(INITIAL_VISIBLE_ROWS);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [openWarehousePopover, setOpenWarehousePopover] = useState<string | null>(null);
+  const [copiedWarehouseKey, setCopiedWarehouseKey] = useState<string | null>(null);
 
   const isAdmin = Boolean(userData?.is_admin);
 
@@ -89,6 +95,44 @@ export default function UniversalAnalyticsDashboard() {
     };
     document.addEventListener("fullscreenchange", onFsChange);
     return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
+  useEffect(() => {
+    if (!openWarehousePopover) return;
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest("[data-warehouse-popover-root]")) {
+        return;
+      }
+      setOpenWarehousePopover(null);
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenWarehousePopover(null);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [openWarehousePopover]);
+
+  const handleCopyWarehouse = useCallback((warehouseName: string, keyId: string) => {
+    if (!warehouseName) return;
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(warehouseName).then(
+        () => {
+          toast.success(`Склад скопійовано: ${warehouseName}`);
+          setCopiedWarehouseKey(keyId);
+          setTimeout(() => {
+            setCopiedWarehouseKey((prev) => (prev === keyId ? null : prev));
+          }, 1500);
+        },
+        () => {
+          toast.error("Не вдалося скопіювати назву складу");
+        }
+      );
+    }
   }, []);
 
   const handleToggleFullscreen = useCallback(async () => {
@@ -1013,15 +1057,93 @@ export default function UniversalAnalyticsDashboard() {
                       ? `Частково (${row.payment_percent.toFixed(0)}%)`
                       : "Не оплачено (0%)";
 
+                  const hasOtherWarehouses = row.other_warehouses_summary.length > 0;
+                  const isPopoverOpen =
+                    openWarehousePopover === row.contract_supplement;
+
                   const availBadge =
                     row.availability_summary === "in_stock" ? (
                       <span className={`${styles.statusPill} ${styles.pillSuccess}`}>
                         <CheckCircle2 size={11} /> В наявності
                       </span>
-                    ) : row.availability_summary === "other_warehouses" ? (
-                      <span className={`${styles.statusPill} ${styles.pillInfo}`}>
-                        На ін. складах
-                      </span>
+                    ) : hasOtherWarehouses ? (
+                      <div
+                        className={styles.popoverWrapper}
+                        data-warehouse-popover-root="true"
+                      >
+                        <button
+                          type="button"
+                          className={`${styles.statusPill} ${
+                            row.availability_summary === "other_warehouses"
+                              ? styles.pillInfo
+                              : styles.pillWarn
+                          } ${styles.pillInteractiveBtn}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenWarehousePopover((prev) =>
+                              prev === row.contract_supplement
+                                ? null
+                                : row.contract_supplement
+                            );
+                          }}
+                          title="Натисніть, щоб побачити склади та скопіювати назву"
+                        >
+                          <span>
+                            {row.availability_summary === "other_warehouses"
+                              ? `На ін. складах (${row.other_warehouses_summary.length})`
+                              : `Частково дефіцит · ін. (${row.other_warehouses_summary.length})`}
+                          </span>
+                          <ChevronDown size={11} />
+                        </button>
+
+                        {isPopoverOpen && (
+                          <div
+                            className={styles.warehousePopover}
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className={styles.warehousePopoverHeader}>
+                              <span>Вільні залишки на інших складах</span>
+                              <span className={styles.warehousePopoverHint}>
+                                Клік — копіювати
+                              </span>
+                            </div>
+                            <div className={styles.warehousePopoverList}>
+                              {row.other_warehouses_summary.map((wh, idx) => {
+                                const copyKey = `${row.contract_supplement}::${wh.warehouse}::${idx}`;
+                                const isCopied = copiedWarehouseKey === copyKey;
+                                return (
+                                  <button
+                                    key={copyKey}
+                                    type="button"
+                                    className={styles.warehousePopoverItem}
+                                    onClick={() =>
+                                      handleCopyWarehouse(wh.warehouse, copyKey)
+                                    }
+                                    title={`Копіювати: ${wh.warehouse}`}
+                                  >
+                                    <div className={styles.warehousePopoverInfo}>
+                                      <span className={styles.warehousePopoverDiv}>
+                                        {wh.division}
+                                      </span>
+                                      <span className={styles.warehousePopoverName}>
+                                        {wh.warehouse}
+                                      </span>
+                                    </div>
+                                    <span className={styles.warehousePopoverRight}>
+                                      <span>{formatQty(wh.available)}</span>
+                                      {isCopied ? (
+                                        <Check size={13} className={styles.textSuccess} />
+                                      ) : (
+                                        <Copy size={13} style={{ opacity: 0.65 }} />
+                                      )}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     ) : row.availability_summary === "partial_deficit" ? (
                       <span className={`${styles.statusPill} ${styles.pillWarn}`}>
                         Частково дефіцит ({row.deficit_positions}/{row.positions_count})

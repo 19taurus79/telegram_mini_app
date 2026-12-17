@@ -875,6 +875,126 @@
   border: 1px solid rgba(96, 165, 250, 0.35);
 }
 
+.popoverWrapper {
+  position: relative;
+  display: inline-block;
+}
+
+.pillInteractiveBtn {
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.pillInteractiveBtn:hover {
+  filter: brightness(1.15);
+  border-color: var(--info-color);
+}
+
+.warehousePopover {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  z-index: 80;
+  width: 340px;
+  max-width: calc(100vw - 48px);
+  background: var(--modal-bg-dark-solid, #0f172a);
+  color: var(--foreground);
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.warehousePopoverHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.warehousePopoverHint {
+  font-size: 0.68rem;
+  font-weight: 500;
+  opacity: 0.65;
+}
+
+.warehousePopoverList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 230px;
+  overflow-y: auto;
+}
+
+.warehousePopoverItem {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--foreground);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.warehousePopoverItem:hover {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.warehousePopoverInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.warehousePopoverDiv {
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.warehousePopoverName {
+  font-size: 0.7rem;
+  opacity: 0.75;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.warehousePopoverRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--info-color);
+}
+
+:global([data-theme="light"]) .warehousePopover {
+  background: var(--modal-bg-light-solid, #ffffff);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+}
+
+:global([data-theme="light"]) .warehousePopoverItem {
+  background: rgba(15, 23, 42, 0.03);
+}
+
 .finRow {
   display: flex;
   justify-content: space-between;

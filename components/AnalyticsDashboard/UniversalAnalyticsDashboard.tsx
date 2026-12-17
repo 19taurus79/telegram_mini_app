@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import Loader from "@/components/Loader/Loader";
+import Portal from "@/components/Portal";
 import {
   computeDashboardView,
   fetchUniversalAnalyticsDataset,
@@ -70,7 +71,11 @@ export default function UniversalAnalyticsDashboard() {
   const [sortBy, setSortBy] = useState<SortKey>("planned");
   const [visibleLimit, setVisibleLimit] = useState<number>(INITIAL_VISIBLE_ROWS);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
-  const [openWarehousePopover, setOpenWarehousePopover] = useState<string | null>(null);
+  const [openWarehousePopover, setOpenWarehousePopover] = useState<{
+    supplement: string;
+    top: number;
+    left: number;
+  } | null>(null);
   const [copiedWarehouseKey, setCopiedWarehouseKey] = useState<string | null>(null);
 
   const isAdmin = Boolean(userData?.is_admin);
@@ -109,11 +114,16 @@ export default function UniversalAnalyticsDashboard() {
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpenWarehousePopover(null);
     };
+    const handleScroll = () => {
+      setOpenWarehousePopover(null);
+    };
     document.addEventListener("mousedown", handleOutside);
     document.addEventListener("keydown", handleEsc);
+    window.addEventListener("scroll", handleScroll, true);
     return () => {
       document.removeEventListener("mousedown", handleOutside);
       document.removeEventListener("keydown", handleEsc);
+      window.removeEventListener("scroll", handleScroll, true);
     };
   }, [openWarehousePopover]);
 
@@ -1058,8 +1068,6 @@ export default function UniversalAnalyticsDashboard() {
                       : "Не оплачено (0%)";
 
                   const hasOtherWarehouses = row.other_warehouses_summary.length > 0;
-                  const isPopoverOpen =
-                    openWarehousePopover === row.contract_supplement;
 
                   const availBadge =
                     row.availability_summary === "in_stock" ? (
@@ -1067,83 +1075,50 @@ export default function UniversalAnalyticsDashboard() {
                         <CheckCircle2 size={11} /> В наявності
                       </span>
                     ) : hasOtherWarehouses ? (
-                      <div
-                        className={styles.popoverWrapper}
+                      <button
+                        type="button"
                         data-warehouse-popover-root="true"
+                        className={`${styles.statusPill} ${
+                          row.availability_summary === "other_warehouses"
+                            ? styles.pillInfo
+                            : styles.pillWarn
+                        } ${styles.pillInteractiveBtn}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (openWarehousePopover?.supplement === row.contract_supplement) {
+                            setOpenWarehousePopover(null);
+                            return;
+                          }
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const popoverWidth = Math.min(350, window.innerWidth - 24);
+                          const left = Math.max(
+                            12,
+                            Math.min(rect.left, window.innerWidth - popoverWidth - 12)
+                          );
+                          const estimatedHeight = Math.min(
+                            300,
+                            72 + row.other_warehouses_summary.length * 52
+                          );
+                          const spaceBelow = window.innerHeight - rect.bottom - 12;
+                          const top =
+                            spaceBelow >= estimatedHeight || rect.top < estimatedHeight
+                              ? rect.bottom + 6
+                              : Math.max(12, rect.top - estimatedHeight - 6);
+                          setOpenWarehousePopover({
+                            supplement: row.contract_supplement,
+                            top,
+                            left,
+                          });
+                        }}
+                        title="Натисніть, щоб побачити склади та скопіювати назву"
                       >
-                        <button
-                          type="button"
-                          className={`${styles.statusPill} ${
-                            row.availability_summary === "other_warehouses"
-                              ? styles.pillInfo
-                              : styles.pillWarn
-                          } ${styles.pillInteractiveBtn}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setOpenWarehousePopover((prev) =>
-                              prev === row.contract_supplement
-                                ? null
-                                : row.contract_supplement
-                            );
-                          }}
-                          title="Натисніть, щоб побачити склади та скопіювати назву"
-                        >
-                          <span>
-                            {row.availability_summary === "other_warehouses"
-                              ? `На ін. складах (${row.other_warehouses_summary.length})`
-                              : `Частково дефіцит · ін. (${row.other_warehouses_summary.length})`}
-                          </span>
-                          <ChevronDown size={11} />
-                        </button>
-
-                        {isPopoverOpen && (
-                          <div
-                            className={styles.warehousePopover}
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <div className={styles.warehousePopoverHeader}>
-                              <span>Вільні залишки на інших складах</span>
-                              <span className={styles.warehousePopoverHint}>
-                                Клік — копіювати
-                              </span>
-                            </div>
-                            <div className={styles.warehousePopoverList}>
-                              {row.other_warehouses_summary.map((wh, idx) => {
-                                const copyKey = `${row.contract_supplement}::${wh.warehouse}::${idx}`;
-                                const isCopied = copiedWarehouseKey === copyKey;
-                                return (
-                                  <button
-                                    key={copyKey}
-                                    type="button"
-                                    className={styles.warehousePopoverItem}
-                                    onClick={() =>
-                                      handleCopyWarehouse(wh.warehouse, copyKey)
-                                    }
-                                    title={`Копіювати: ${wh.warehouse}`}
-                                  >
-                                    <div className={styles.warehousePopoverInfo}>
-                                      <span className={styles.warehousePopoverDiv}>
-                                        {wh.division}
-                                      </span>
-                                      <span className={styles.warehousePopoverName}>
-                                        {wh.warehouse}
-                                      </span>
-                                    </div>
-                                    <span className={styles.warehousePopoverRight}>
-                                      <span>{formatQty(wh.available)}</span>
-                                      {isCopied ? (
-                                        <Check size={13} className={styles.textSuccess} />
-                                      ) : (
-                                        <Copy size={13} style={{ opacity: 0.65 }} />
-                                      )}
-                                    </span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        )}
-                      </div>
+                        <span>
+                          {row.availability_summary === "other_warehouses"
+                            ? `На ін. складах (${row.other_warehouses_summary.length})`
+                            : `Частково дефіцит · ін. (${row.other_warehouses_summary.length})`}
+                        </span>
+                        <ChevronDown size={11} />
+                      </button>
                     ) : row.availability_summary === "partial_deficit" ? (
                       <span className={`${styles.statusPill} ${styles.pillWarn}`}>
                         Частково дефіцит ({row.deficit_positions}/{row.positions_count})
@@ -1340,6 +1315,68 @@ export default function UniversalAnalyticsDashboard() {
         dataset={dataset}
         initData={initData}
       />
+
+      {/* ─── Portal Warehouse Popover (always on top & opaque) ───── */}
+      {openWarehousePopover && (() => {
+        const activeRow = view.supplements.find(
+          (s) => s.contract_supplement === openWarehousePopover.supplement
+        );
+        if (!activeRow || activeRow.other_warehouses_summary.length === 0) {
+          return null;
+        }
+        return (
+          <Portal>
+            <div
+              className={styles.warehousePopover}
+              data-warehouse-popover-root="true"
+              style={{
+                top: `${openWarehousePopover.top}px`,
+                left: `${openWarehousePopover.left}px`,
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className={styles.warehousePopoverHeader}>
+                <span>Вільні залишки на інших складах</span>
+                <span className={styles.warehousePopoverHint}>
+                  Клік — копіювати
+                </span>
+              </div>
+              <div className={styles.warehousePopoverList}>
+                {activeRow.other_warehouses_summary.map((wh, idx) => {
+                  const copyKey = `${activeRow.contract_supplement}::${wh.warehouse}::${idx}`;
+                  const isCopied = copiedWarehouseKey === copyKey;
+                  return (
+                    <button
+                      key={copyKey}
+                      type="button"
+                      className={styles.warehousePopoverItem}
+                      onClick={() => handleCopyWarehouse(wh.warehouse, copyKey)}
+                      title={`Копіювати: ${wh.warehouse}`}
+                    >
+                      <div className={styles.warehousePopoverInfo}>
+                        <span className={styles.warehousePopoverDiv}>
+                          {wh.division}
+                        </span>
+                        <span className={styles.warehousePopoverName}>
+                          {wh.warehouse}
+                        </span>
+                      </div>
+                      <span className={styles.warehousePopoverRight}>
+                        <span>{formatQty(wh.available)}</span>
+                        {isCopied ? (
+                          <Check size={13} className={styles.textSuccess} />
+                        ) : (
+                          <Copy size={13} style={{ opacity: 0.7 }} />
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </Portal>
+        );
+      })()}
     </div>
   );
 }

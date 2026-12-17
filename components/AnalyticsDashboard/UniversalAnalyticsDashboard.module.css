@@ -891,18 +891,16 @@
 }
 
 .warehousePopover {
-  position: absolute;
-  left: 0;
-  top: calc(100% + 6px);
-  z-index: 80;
-  width: 340px;
-  max-width: calc(100vw - 48px);
-  background: var(--modal-bg-dark-solid, #0f172a);
-  color: var(--foreground);
-  border: 1px solid var(--glass-border);
+  position: fixed;
+  z-index: 9999;
+  width: 350px;
+  max-width: calc(100vw - 24px);
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.3);
   border-radius: 14px;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
-  padding: 10px 12px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.78);
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -913,23 +911,23 @@
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  font-size: 0.74rem;
+  font-size: 0.76rem;
   font-weight: 700;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--glass-border);
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
 }
 
 .warehousePopoverHint {
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-weight: 500;
-  opacity: 0.65;
+  color: #94a3b8;
 }
 
 .warehousePopoverList {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  max-height: 230px;
+  gap: 6px;
+  max-height: 240px;
   overflow-y: auto;
 }
 
@@ -940,29 +938,29 @@
   gap: 10px;
   width: 100%;
   text-align: left;
-  padding: 6px 8px;
+  padding: 8px 10px;
   border-radius: 9px;
-  border: 1px solid transparent;
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--foreground);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: #1e293b;
+  color: #f8fafc;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .warehousePopoverItem:hover {
-  background: rgba(56, 189, 248, 0.12);
-  border-color: rgba(56, 189, 248, 0.35);
+  background: #1e3a5f;
+  border-color: #38bdf8;
 }
 
 .warehousePopoverInfo {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
 }
 
 .warehousePopoverDiv {
-  font-size: 0.74rem;
+  font-size: 0.76rem;
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
@@ -970,8 +968,8 @@
 }
 
 .warehousePopoverName {
-  font-size: 0.7rem;
-  opacity: 0.75;
+  font-size: 0.71rem;
+  color: #cbd5e1;
   white-space: normal;
   word-break: break-word;
 }
@@ -981,18 +979,39 @@
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   font-weight: 700;
-  color: var(--info-color);
+  color: #38bdf8;
 }
 
 :global([data-theme="light"]) .warehousePopover {
-  background: var(--modal-bg-light-solid, #ffffff);
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+  background: #ffffff;
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.18);
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.22);
+}
+
+:global([data-theme="light"]) .warehousePopoverHint {
+  color: #64748b;
 }
 
 :global([data-theme="light"]) .warehousePopoverItem {
-  background: rgba(15, 23, 42, 0.03);
+  background: #f8fafc;
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+:global([data-theme="light"]) .warehousePopoverItem:hover {
+  background: #e0f2fe;
+  border-color: #0284c7;
+}
+
+:global([data-theme="light"]) .warehousePopoverName {
+  color: #475569;
+}
+
+:global([data-theme="light"]) .warehousePopoverRight {
+  color: #0284c7;
 }
 
 .finRow {

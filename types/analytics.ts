@@ -158,6 +158,7 @@ export interface DashboardKPIs {
   availableOrOtherCount: number;
   deficitCount: number;
   volumeBreakdownByGroup: GroupBreakdownItem[];
+  managerBreakdown: { name: string; count: number; planned_amount: number }[];
   contractTypeBreakdown: { name: string; count: number; planned_amount: number }[];
   availabilityBreakdownByGroup: GroupBreakdownItem[];
 }

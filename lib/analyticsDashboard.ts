@@ -965,6 +965,7 @@ export function computeDashboardView(
   const supplements: AggregatedSupplementRow[] = [];
   const uniqueClientsSet = new Set<string>();
   const contractTypeMap = new Map<string, { count: number; planned_amount: number }>();
+  const managerMap = new Map<string, { count: number; planned_amount: number }>();
 
   let totalPlannedAmount = 0;
   let totalActualPaidAmount = 0;
@@ -1000,6 +1001,12 @@ export function computeDashboardView(
     ctBucket.count += 1;
     ctBucket.planned_amount += planned;
     contractTypeMap.set(termsLabel, ctBucket);
+
+    const mgr = first.manager || "Не вказано";
+    const mgrBucket = managerMap.get(mgr) || { count: 0, planned_amount: 0 };
+    mgrBucket.count += 1;
+    mgrBucket.planned_amount += planned;
+    managerMap.set(mgr, mgrBucket);
 
     let inStockPos = 0;
     let otherWhPos = 0;
@@ -1151,6 +1158,15 @@ export function computeDashboardView(
     .filter((item) => item.count > 0 && item.planned_amount >= 0)
     .sort((a, b) => b.planned_amount - a.planned_amount);
 
+  const managerBreakdown = Array.from(managerMap.entries())
+    .map(([name, val]) => ({
+      name,
+      count: val.count,
+      planned_amount: val.planned_amount,
+    }))
+    .filter((item) => item.count > 0)
+    .sort((a, b) => b.count - a.count || b.planned_amount - a.planned_amount);
+
   const totalQtyNeeded = visibleProducts.reduce((sum, p) => sum + p.qty_needed, 0);
   const paymentPercent =
     totalPlannedAmount > 0 ? Math.min(100, (totalActualPaidAmount / totalPlannedAmount) * 100) : 0;
@@ -1173,6 +1189,7 @@ export function computeDashboardView(
       availableOrOtherCount: inStockCount + otherWarehousesCount,
       deficitCount,
       volumeBreakdownByGroup,
+      managerBreakdown,
       contractTypeBreakdown,
       availabilityBreakdownByGroup,
     },

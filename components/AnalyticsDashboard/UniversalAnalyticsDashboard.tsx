@@ -11,12 +11,12 @@ import {
   ChevronDown,
   Copy,
   CreditCard,
-  Download,
   FileText,
   Layers,
   Maximize2,
   Minimize2,
   Package,
+  Printer,
   RefreshCw,
   RotateCcw,
   Search,
@@ -29,25 +29,26 @@ import Portal from "@/components/Portal";
 import {
   computeDashboardView,
   fetchUniversalAnalyticsDataset,
-  INITIAL_FILTERS,
   normalizeTextKey,
 } from "@/lib/analyticsDashboard";
+import {
+  INITIAL_VISIBLE_ROWS,
+  useAnalyticsDashboardStore,
+  type AnalyticsSortKey,
+} from "@/store/AnalyticsDashboard";
 import { useInitData } from "@/store/InitData";
 import { useUser } from "@/store/User";
 import type {
   AnalyticsDataset,
   AvailabilityFilter,
   DashboardFilters,
-  DrawerSelection,
   PaymentStatus,
 } from "@/types/analytics";
 import DetailDrawer from "./DetailDrawer";
-import { downloadStandaloneHtml } from "./htmlExport";
+import ExportPrintModal from "./ExportPrintModal";
 import styles from "./UniversalAnalyticsDashboard.module.css";
 
-type SortKey = "planned" | "qty" | "payment" | "supplement";
-
-const INITIAL_VISIBLE_ROWS = 60;
+type SortKey = AnalyticsSortKey;
 
 function formatMoney(value: number): string {
   return new Intl.NumberFormat("uk-UA", {
@@ -66,11 +67,29 @@ export default function UniversalAnalyticsDashboard() {
   const userData = useUser((state) => state.userData);
   const rootRef = useRef<HTMLDivElement>(null);
 
-  const [filters, setFilters] = useState<DashboardFilters>(INITIAL_FILTERS);
-  const [drawerSelection, setDrawerSelection] = useState<DrawerSelection>(null);
-  const [sortBy, setSortBy] = useState<SortKey>("planned");
-  const [visibleLimit, setVisibleLimit] = useState<number>(INITIAL_VISIBLE_ROWS);
+  const filters = useAnalyticsDashboardStore((state) => state.filters);
+  const setFilters = useAnalyticsDashboardStore((state) => state.setFilters);
+  const resetStoreFilters = useAnalyticsDashboardStore(
+    (state) => state.resetFilters
+  );
+  const drawerSelection = useAnalyticsDashboardStore(
+    (state) => state.drawerSelection
+  );
+  const setDrawerSelection = useAnalyticsDashboardStore(
+    (state) => state.setDrawerSelection
+  );
+  const sortBy = useAnalyticsDashboardStore((state) => state.sortBy);
+  const setSortBy = useAnalyticsDashboardStore((state) => state.setSortBy);
+  const visibleLimit = useAnalyticsDashboardStore((state) => state.visibleLimit);
+  const setVisibleLimit = useAnalyticsDashboardStore(
+    (state) => state.setVisibleLimit
+  );
+  const savedScrollY = useAnalyticsDashboardStore((state) => state.scrollY);
+  const setSavedScrollY = useAnalyticsDashboardStore((state) => state.setScrollY);
+  const restoredScrollRef = useRef(false);
+
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
   const [openWarehousePopover, setOpenWarehousePopover] = useState<{
     supplement: string;
     top: number;
@@ -90,9 +109,37 @@ export default function UniversalAnalyticsDashboard() {
     queryKey: ["universalAnalyticsDataset", initData],
     queryFn: () => fetchUniversalAnalyticsDataset(initData || ""),
     enabled: Boolean(initData) && isAdmin,
-    staleTime: 1000 * 60 * 3,
+    staleTime: 1000 * 60 * 5,
+    gcTime: 1000 * 60 * 30,
     refetchOnWindowFocus: false,
   });
+
+  // Restore scroll position once dataset is ready and save on scroll/unmount
+  useEffect(() => {
+    if (!dataset || restoredScrollRef.current) return;
+    restoredScrollRef.current = true;
+    if (savedScrollY > 0) {
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: savedScrollY, behavior: "instant" });
+      });
+    }
+  }, [dataset, savedScrollY]);
+
+  useEffect(() => {
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    const handleSaveScroll = () => {
+      if (timeoutId) clearTimeout(timeoutId);
+      timeoutId = setTimeout(() => {
+        setSavedScrollY(window.scrollY);
+      }, 150);
+    };
+    window.addEventListener("scroll", handleSaveScroll, { passive: true });
+    return () => {
+      if (timeoutId) clearTimeout(timeoutId);
+      setSavedScrollY(window.scrollY);
+      window.removeEventListener("scroll", handleSaveScroll);
+    };
+  }, [setSavedScrollY]);
 
   useEffect(() => {
     const onFsChange = () => {
@@ -181,31 +228,36 @@ export default function UniversalAnalyticsDashboard() {
     [sortedSupplements, visibleLimit]
   );
 
-  const handleSelectLob = useCallback((lob: string) => {
-    setVisibleLimit(INITIAL_VISIBLE_ROWS);
-    setFilters((prev) => ({
-      ...prev,
-      lineOfBusiness: lob,
-      subgroup: "ALL",
-      selectedProduct: null,
-    }));
-  }, []);
+  const handleSelectLob = useCallback(
+    (lob: string) => {
+      setVisibleLimit(INITIAL_VISIBLE_ROWS);
+      setFilters((prev) => ({
+        ...prev,
+        lineOfBusiness: lob,
+        subgroup: "ALL",
+        selectedProduct: null,
+      }));
+    },
+    [setFilters, setVisibleLimit]
+  );
 
   const handleResetFilters = useCallback(() => {
-    setVisibleLimit(INITIAL_VISIBLE_ROWS);
-    setFilters(INITIAL_FILTERS);
-  }, []);
+    resetStoreFilters();
+  }, [resetStoreFilters]);
 
-  const handleChartProductClick = useCallback((productName: string) => {
-    setFilters((prev) => ({
-      ...prev,
-      selectedProduct:
-        prev.selectedProduct &&
-        normalizeTextKey(prev.selectedProduct) === normalizeTextKey(productName)
-          ? null
-          : productName,
-    }));
-  }, []);
+  const handleChartProductClick = useCallback(
+    (productName: string) => {
+      setFilters((prev) => ({
+        ...prev,
+        selectedProduct:
+          prev.selectedProduct &&
+          normalizeTextKey(prev.selectedProduct) === normalizeTextKey(productName)
+            ? null
+            : productName,
+      }));
+    },
+    [setFilters]
+  );
 
   const hasActiveFilters = useMemo(() => {
     return (
@@ -347,12 +399,10 @@ export default function UniversalAnalyticsDashboard() {
           <button
             type="button"
             className={`${styles.actionBtn} ${styles.actionBtnPrimary}`}
-            onClick={() =>
-              downloadStandaloneHtml(view, filters, dataset.fetchedAt)
-            }
+            onClick={() => setIsExportModalOpen(true)}
           >
-            <Download size={15} />
-            <span>Завантажити HTML</span>
+            <Printer size={15} />
+            <span>Друк / Експорт</span>
           </button>
         </div>
       </header>
@@ -408,6 +458,22 @@ export default function UniversalAnalyticsDashboard() {
             <br />
             Зведений план: <b>{formatMoney(view.kpis.totalPlannedAmount)} ₴</b>
           </div>
+          {view.kpis.managerBreakdown.length > 0 && (
+            <div className={styles.kpiBreakdownList}>
+              {view.kpis.managerBreakdown.map((mgr) => (
+                <div
+                  key={mgr.name}
+                  className={styles.kpiBreakdownRow}
+                  title={`${mgr.name}: ${mgr.count} ТЕ · ${formatMoney(mgr.planned_amount)} ₴`}
+                >
+                  <span className={styles.kpiBreakdownLabel}>{mgr.name}</span>
+                  <span className={styles.kpiBreakdownValue}>
+                    {mgr.count} ТЕ
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </article>
 
         {/* 2. Обсяг / потреба */}
@@ -1314,6 +1380,16 @@ export default function UniversalAnalyticsDashboard() {
         supplements={view.supplements}
         dataset={dataset}
         initData={initData}
+      />
+
+      {/* ─── Export / Print / PDF Modal ──────────────────────────── */}
+      <ExportPrintModal
+        isOpen={isExportModalOpen}
+        onClose={() => setIsExportModalOpen(false)}
+        view={view}
+        dataset={dataset}
+        filters={filters}
+        fetchedAt={dataset.fetchedAt}
       />
 
       {/* ─── Portal Warehouse Popover (always on top & opaque) ───── */}

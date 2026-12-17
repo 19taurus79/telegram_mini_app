@@ -17,6 +17,7 @@ import {
   ChevronRight,
   Database,
   RefreshCw,
+  BarChart3,
 } from "lucide-react";
 import { useUser } from "@/store/User";
 import { useInitData } from "@/store/InitData";
@@ -97,6 +98,7 @@ export default function DesktopSidebar() {
   ];
 
   const adminItems = [
+    { href: "/analytics", label: "Аналітика", icon: <BarChart3 size={22} /> },
     { href: "/bi", label: "Замовити", icon: <PlusCircle size={22} />, condition: !userData?.is_guest },
     { href: "/admin/upload", label: "Завантажити", icon: <Upload size={22} />, condition: !userData?.is_guest },
     { href: "/map", label: "Мапа", icon: <MapIcon size={22} /> },

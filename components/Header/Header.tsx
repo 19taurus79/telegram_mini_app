@@ -268,6 +268,11 @@ function Header() {
           </li>
           {userData?.is_admin && (
             <>
+              <li>
+                <Link href="/analytics" onClick={handleNavClick} className={isActive('/analytics') ? css.activeLink : ''}>
+                  Аналітика заявок
+                </Link>
+              </li>
               {!userData?.is_guest && (
                 <>
                   <li>

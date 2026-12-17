@@ -1984,6 +1984,36 @@ export const mapLobs = async ({
   return data;
 };
 
+export const getAllOrdersAndAddresses = async (
+  initData?: string
+): Promise<[Order[], ClientAddress[]]> => {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (initData) {
+    headers["X-Telegram-Init-Data"] = initData;
+  }
+  const { data } = await axios.get<unknown>("/get_all_orders_and_address", {
+    headers,
+  });
+
+  if (Array.isArray(data) && data.length >= 2) {
+    const orders = Array.isArray(data[0]) ? (data[0] as Order[]) : [];
+    const addresses = Array.isArray(data[1]) ? (data[1] as ClientAddress[]) : [];
+    return [orders, addresses];
+  }
+
+  if (data && typeof data === "object") {
+    const obj = data as { orders?: Order[]; addresses?: ClientAddress[] };
+    return [
+      Array.isArray(obj.orders) ? obj.orders : [],
+      Array.isArray(obj.addresses) ? obj.addresses : [],
+    ];
+  }
+
+  return [[], []];
+};
+
 export interface RequestUpdateResponse {
   success: boolean;
   message: string;

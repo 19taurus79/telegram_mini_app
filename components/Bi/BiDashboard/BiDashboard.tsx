@@ -40,15 +40,19 @@ const STORAGE_KEY = "bi-dashboard-layouts";
 
 interface GridItemProps {
   title: string;
+  headerRight?: React.ReactNode;
   children: React.ReactNode;
 }
 
-const GridItem: React.FC<GridItemProps> = ({ title, children }) => {
+const GridItem: React.FC<GridItemProps> = ({ title, headerRight, children }) => {
   return (
     <div className={styles.gridItem}>
       <div className={styles.gridItemHeader}>
-        <span className={styles.dragHandle}>⋮⋮</span>
-        <h3 className={styles.gridItemTitle}>{title}</h3>
+        <div className={styles.gridItemHeaderLeft}>
+          <span className={styles.dragHandle}>⋮⋮</span>
+          <h3 className={styles.gridItemTitle}>{title}</h3>
+        </div>
+        {headerRight && <div className={styles.gridItemHeaderRight}>{headerRight}</div>}
       </div>
       <div className={styles.gridItemContent}>{children}</div>
     </div>
@@ -58,6 +62,7 @@ const GridItem: React.FC<GridItemProps> = ({ title, children }) => {
 interface BiDashboardProps {
   internalTransfers: React.ReactNode;
   productsAvailable: React.ReactNode;
+  productsAvailableHeaderRight?: React.ReactNode;
   productsUnavailable: React.ReactNode;
   stockDetails: React.ReactNode;
   ordersTable: React.ReactNode;
@@ -70,6 +75,7 @@ interface BiDashboardProps {
 export default function BiDashboard({
   internalTransfers,
   productsAvailable,
+  productsAvailableHeaderRight,
   productsUnavailable,
   stockDetails,
   ordersTable,
@@ -148,7 +154,10 @@ export default function BiDashboard({
         </div>
 
         <div key="products-available">
-          <GridItem title="Потрібно замовити (є на складах)">
+          <GridItem
+            title="Потрібно замовити (є на складах)"
+            headerRight={productsAvailableHeaderRight}
+          >
             {productsAvailable}
           </GridItem>
         </div>

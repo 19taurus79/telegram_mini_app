@@ -21,6 +21,83 @@
   gap: 12px;
 }
 
+.searchBox {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 260px;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 10px;
+  opacity: 0.55;
+  pointer-events: none;
+  color: var(--foreground);
+}
+
+.searchInput {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  padding: 6px 28px 6px 32px;
+  font-size: 0.85rem;
+  color: var(--foreground);
+  outline: none;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.searchInput::placeholder {
+  color: var(--foreground);
+  opacity: 0.45;
+}
+
+.searchInput:focus {
+  border-color: var(--accent-green);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.searchClearBtn {
+  position: absolute;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: var(--foreground);
+  opacity: 0.6;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+  transition: opacity 0.15s ease, background 0.15s ease;
+}
+
+.searchClearBtn:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.emptySearchState {
+  text-align: center;
+  padding: 28px 16px;
+  color: var(--foreground);
+  opacity: 0.65;
+  font-size: 0.9rem;
+}
+
+:global([data-theme='light']) .searchInput {
+  background: #f1f5f9;
+  border-color: rgba(0, 0, 0, 0.12);
+}
+
+:global([data-theme='light']) .searchInput:focus {
+  background: #ffffff;
+  border-color: var(--accent-green);
+}
+
 .groupByToggle {
   display: flex;
   align-items: center;

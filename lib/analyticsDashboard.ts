@@ -18,6 +18,7 @@ import type {
   DashboardFilters,
   GroupBreakdownItem,
   ItemAvailabilityStatus,
+  MovedParty,
   PaymentStatus,
   ProductStockInfo,
   SupplementAvailabilitySummary,
@@ -479,10 +480,13 @@ export async function fetchUniversalAnalyticsDataset(
           );
           const loanPercentage = parseNumeric(contract?.loan_percentage ?? det.loan_percentage);
           const contractType = cleanText(contract?.contract_type ?? det.contract_type, "Не вказано");
-          const partiesMoved = (det.parties || []).reduce(
-            (sum, p) => sum + parseNumeric(p.moved_q),
-            0
-          );
+          const movedParties: MovedParty[] = (det.parties || [])
+            .map((p) => ({
+              party: cleanText(p.party),
+              moved_q: parseNumeric(p.moved_q),
+            }))
+            .filter((p) => Boolean(p.party) && p.moved_q > 0);
+          const partiesMoved = movedParties.reduce((sum, p) => sum + p.moved_q, 0);
 
           lines.push({
             id: `${supplement}::${prodKey}::batch-${i}-${idx}`,
@@ -508,6 +512,7 @@ export async function fetchUniversalAnalyticsDataset(
             qty_fact: 0,
             qty_needed: qtyNeeded,
             moved_qty: partiesMoved,
+            parties: movedParties,
             contract_type: contractType,
             loan_percentage: loanPercentage,
             planned_amount: plannedAmount,
@@ -522,6 +527,52 @@ export async function fetchUniversalAnalyticsDataset(
       } catch (err) {
         console.warn("Batch fetch /data/details_for_orders/batch failed:", err);
       }
+    }
+  }
+
+  // Enrich lines that have moved_qty > 0 but no party breakdown yet
+  const movedSuppsWithoutParties = Array.from(
+    new Set(
+      lines
+        .filter((l) => l.moved_qty > 0 && (!l.parties || l.parties.length === 0))
+        .map((l) => l.contract_supplement)
+        .filter(Boolean)
+    )
+  );
+  if (movedSuppsWithoutParties.length > 0 && initData) {
+    const partiesBySuppProd = new Map<string, MovedParty[]>();
+    for (let i = 0; i < movedSuppsWithoutParties.length; i += DETAILS_BATCH_SIZE) {
+      const batch = movedSuppsWithoutParties.slice(i, i + DETAILS_BATCH_SIZE);
+      try {
+        const batchDetails = await getOrdersDetailsById({ orderId: batch, initData });
+        batchDetails.forEach((det) => {
+          const suppKey = normalizeTextKey(det.contract_supplement);
+          const prodKey = normalizeTextKey(buildProductNameFromDetail(det));
+          if (!suppKey || !prodKey) return;
+          const movedParties: MovedParty[] = (det.parties || [])
+            .map((p) => ({
+              party: cleanText(p.party),
+              moved_q: parseNumeric(p.moved_q),
+            }))
+            .filter((p) => Boolean(p.party) && p.moved_q > 0);
+          if (movedParties.length > 0) {
+            partiesBySuppProd.set(`${suppKey}::${prodKey}`, movedParties);
+          }
+        });
+      } catch (err) {
+        console.warn("Batch fetch moved parties failed:", err);
+      }
+    }
+    if (partiesBySuppProd.size > 0) {
+      lines.forEach((line) => {
+        if (line.moved_qty > 0 && (!line.parties || line.parties.length === 0)) {
+          const key = `${normalizeTextKey(line.contract_supplement)}::${normalizeTextKey(line.product)}`;
+          const found = partiesBySuppProd.get(key);
+          if (found) {
+            line.parties = found;
+          }
+        }
+      });
     }
   }
 
@@ -1016,10 +1067,16 @@ export function computeDashboardView(
 
     const lobSetInSupp = new Set<string>();
     const otherWhMap = new Map<string, AvailableStock>();
+    const movedPartiesMap = new Map<string, number>();
 
     suppLines.forEach((line) => {
       totalQtyNeeded += line.qty_needed;
       totalQtyMoved += line.moved_qty;
+      (line.parties || []).forEach((p) => {
+        if (p.party && p.moved_q > 0) {
+          movedPartiesMap.set(p.party, (movedPartiesMap.get(p.party) || 0) + p.moved_q);
+        }
+      });
       lobSetInSupp.add(line.line_of_business);
       const prodKey = normalizeTextKey(line.product);
       const st = productAvailabilityMap.get(prodKey) || "deficit";
@@ -1058,6 +1115,10 @@ export function computeDashboardView(
       availabilitySummary = "other_warehouses";
     }
 
+    const movedPartiesSummary: MovedParty[] = Array.from(movedPartiesMap.entries())
+      .map(([party, moved_q]) => ({ party, moved_q }))
+      .sort((a, b) => b.moved_q - a.moved_q);
+
     supplements.push({
       contract_supplement: first.contract_supplement,
       client: first.client,
@@ -1080,6 +1141,7 @@ export function computeDashboardView(
       positions_count: suppLines.length,
       total_qty_needed: totalQtyNeeded,
       total_qty_moved: totalQtyMoved,
+      moved_parties: movedPartiesSummary,
       availability_summary: availabilitySummary,
       in_stock_positions: inStockPos,
       other_warehouse_positions: otherWhPos,

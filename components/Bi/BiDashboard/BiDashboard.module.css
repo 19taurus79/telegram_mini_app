@@ -30,11 +30,26 @@
 .gridItemHeader {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 20px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  padding: 12px 20px;
   background: rgba(255, 255, 255, 0.03);
   border-bottom: 1px solid var(--glass-border);
   flex-shrink: 0;
+}
+
+.gridItemHeaderLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.gridItemHeaderRight {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
 }
 
 .dragHandle {

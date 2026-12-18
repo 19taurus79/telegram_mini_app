@@ -1678,3 +1678,237 @@
   color: #0369a1;
   border-color: #7dd3fc;
 }
+
+
+/* ─── Moved Parties & Qty in Registry ─────────────────────────────── */
+.movedInfoBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.movedBadge {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #86efac;
+  background: rgba(34, 197, 94, 0.14);
+  border: 1px solid rgba(34, 197, 94, 0.3);
+}
+
+.movedPartiesList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.movedPartyChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 0.7rem;
+  color: rgba(226, 232, 240, 0.92);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* ─── Copy Inline Badge & Client LoB Groups & Map ─────────────────── */
+.copyInlineRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.copyInlineBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 2px 5px;
+  border-radius: 6px;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  background: rgba(56, 189, 248, 0.1);
+  color: #7dd3fc;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.copyInlineBtn:hover {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: rgba(56, 189, 248, 0.6);
+  color: #e0f2fe;
+}
+
+.lobGroupsList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lobGroupCard {
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  overflow: hidden;
+}
+
+.lobGroupHeader {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: none;
+  color: var(--foreground);
+  cursor: pointer;
+  text-align: left;
+  font-size: 0.82rem;
+  font-weight: 700;
+  transition: background 0.15s ease;
+}
+
+.lobGroupHeader:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.lobGroupHeaderActive {
+  border-left: 3px solid var(--accent-green);
+}
+
+.lobGroupHeaderLeft {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lobGroupActiveTag {
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(74, 222, 128, 0.16);
+  color: var(--accent-green);
+  border: 1px solid rgba(74, 222, 128, 0.35);
+}
+
+.lobGroupMeta {
+  font-size: 0.74rem;
+  font-weight: 500;
+  opacity: 0.72;
+  flex-shrink: 0;
+}
+
+.lobGroupBody {
+  padding: 10px 12px;
+  border-top: 1px solid var(--glass-border);
+}
+
+.drawerMapCard {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.drawerMapHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.drawerMapTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.drawerMapLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #38bdf8;
+  text-decoration: none;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  background: rgba(56, 189, 248, 0.1);
+}
+
+.drawerMapLink:hover {
+  background: rgba(56, 189, 248, 0.2);
+}
+
+.drawerMapAddress {
+  font-size: 0.82rem;
+  opacity: 0.85;
+}
+
+.drawerMapContainer {
+  width: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+}
+
+:global([data-theme="light"]) .movedBadge {
+  color: #15803d;
+  background: #dcfce7;
+  border-color: #86efac;
+}
+
+:global([data-theme="light"]) .movedPartyChip {
+  color: #0f172a;
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.14);
+}
+
+:global([data-theme="light"]) .copyInlineBtn {
+  color: #0284c7;
+  background: #e0f2fe;
+  border-color: #bae6fd;
+}
+
+:global([data-theme="light"]) .copyInlineBtn:hover {
+  background: #bae6fd;
+  color: #0369a1;
+}
+
+:global([data-theme="light"]) .lobGroupCard,
+:global([data-theme="light"]) .drawerMapCard {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+:global([data-theme="light"]) .lobGroupHeader {
+  background: #f1f5f9;
+}
+
+:global([data-theme="light"]) .drawerMapLink {
+  color: #0284c7;
+  background: #e0f2fe;
+  border-color: #bae6fd;
+}

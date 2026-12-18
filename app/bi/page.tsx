@@ -6,7 +6,7 @@ import { dataForOrderByProduct } from "@/lib/api";
 import { useQuery, UseQueryResult } from "@tanstack/react-query";
 import styles from "./BiPage.module.css";
 import { BiOrders, BiOrdersItem, FiltersState, OrderComment } from "@/types/types";
-import ProductTable from "@/components/Bi/ProductTable/ProductTable";
+import ProductTable, { ProductTableSearchInput } from "@/components/Bi/ProductTable/ProductTable";
 import StockDetails from "@/components/Bi/StockDetails/StockDetails";
 import RecommendationsTable from "@/components/Bi/RecommendationsTable/RecommendationsTable";
 import OrdersTable from "@/components/Bi/OrdersTable/OrdersTable";
@@ -54,6 +54,7 @@ function BiPageContent() {
 
   const [isFilterPanelVisible, setIsFilterPanelVisible] = useState(false);
   const [showRecommendations, setShowRecommendations] = useState(false);
+  const [availableSearchQuery, setAvailableSearchQuery] = useState("");
 
   const { selectedItems: cartItems, clearCart } = useOrderCart();
   const [showSelectedOnly, setShowSelectedOnly] = useState(false);
@@ -427,6 +428,8 @@ function BiPageContent() {
           onSwipeLeft={handleSwipeLeft}
           selectedProduct={selectedProduct}
           hideTitle
+          searchQuery={availableSearchQuery}
+          onSearchChange={setAvailableSearchQuery}
         />
       );
 
@@ -461,6 +464,12 @@ function BiPageContent() {
           <BiDashboard
             internalTransfers={internalTransfersComponent}
             productsAvailable={productsAvailableComponent}
+            productsAvailableHeaderRight={
+              <ProductTableSearchInput
+                value={availableSearchQuery}
+                onChange={setAvailableSearchQuery}
+              />
+            }
             productsUnavailable={productsUnavailableComponent}
             stockDetails={stockDetailsComponent}
             ordersTable={ordersTableComponent}

@@ -62,6 +62,19 @@ function formatQty(value: number): string {
   }).format(value);
 }
 
+const ALL_SUPPLEMENTS_FILTERS: DashboardFilters = {
+  lineOfBusiness: "ALL",
+  availability: "all",
+  search: "",
+  subgroup: "ALL",
+  documentStatus: "ALL",
+  paymentStatus: "ALL",
+  contractType: "ALL",
+  warehouse: "ALL",
+  manager: "ALL",
+  selectedProduct: null,
+};
+
 export default function UniversalAnalyticsDashboard() {
   const initData = useInitData((state) => state.initData);
   const userData = useUser((state) => state.userData);
@@ -161,7 +174,11 @@ export default function UniversalAnalyticsDashboard() {
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpenWarehousePopover(null);
     };
-    const handleScroll = () => {
+    const handleScroll = (e: Event) => {
+      const target = e.target as HTMLElement | null;
+      if (target && typeof target.closest === "function" && target.closest("[data-warehouse-popover-root]")) {
+        return;
+      }
       setOpenWarehousePopover(null);
     };
     document.addEventListener("mousedown", handleOutside);
@@ -208,6 +225,11 @@ export default function UniversalAnalyticsDashboard() {
     if (!dataset) return null;
     return computeDashboardView(dataset, filters);
   }, [dataset, filters]);
+
+  const allSupplements = useMemo(() => {
+    if (!dataset) return [];
+    return computeDashboardView(dataset, ALL_SUPPLEMENTS_FILTERS).supplements;
+  }, [dataset]);
 
   const sortedSupplements = useMemo(() => {
     if (!view) return [];
@@ -444,7 +466,7 @@ export default function UniversalAnalyticsDashboard() {
         {/* 1. Активні доповнення */}
         <article className={styles.kpiCard}>
           <div className={styles.kpiHeader}>
-            <span className={styles.kpiTitle}>Активні доповнення (ТЕ-...)</span>
+            <span className={styles.kpiTitle}>Активні доповнення (заявки)</span>
             <span className={styles.kpiIcon}>
               <FileText size={16} />
             </span>
@@ -464,11 +486,11 @@ export default function UniversalAnalyticsDashboard() {
                 <div
                   key={mgr.name}
                   className={styles.kpiBreakdownRow}
-                  title={`${mgr.name}: ${mgr.count} ТЕ · ${formatMoney(mgr.planned_amount)} ₴`}
+                  title={`${mgr.name}: ${mgr.count} доп. · ${formatMoney(mgr.planned_amount)} ₴`}
                 >
                   <span className={styles.kpiBreakdownLabel}>{mgr.name}</span>
                   <span className={styles.kpiBreakdownValue}>
-                    {mgr.count} ТЕ
+                    {mgr.count} доп.
                   </span>
                 </div>
               ))}
@@ -1223,6 +1245,10 @@ export default function UniversalAnalyticsDashboard() {
                             setDrawerSelection({
                               kind: "client",
                               clientName: row.client,
+                              activeLineOfBusiness:
+                                (filters.lineOfBusiness !== "ALL"
+                                  ? filters.lineOfBusiness
+                                  : row.line_of_business) || undefined,
                             })
                           }
                         >
@@ -1246,6 +1272,25 @@ export default function UniversalAnalyticsDashboard() {
                           </span>
                         </div>
                         <div className={styles.cellSub}>{availBadge}</div>
+                        {row.total_qty_moved > 0 && (
+                          <div className={styles.movedInfoBlock}>
+                            <span className={styles.movedBadge}>
+                              Переміщено: {formatQty(row.total_qty_moved)}
+                            </span>
+                            {row.moved_parties.length > 0 && (
+                              <div className={styles.movedPartiesList}>
+                                {row.moved_parties.map((p, idx) => (
+                                  <span
+                                    key={`${row.contract_supplement}-party-${idx}`}
+                                    className={styles.movedPartyChip}
+                                  >
+                                    {p.party}: <b>{formatQty(p.moved_q)}</b>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </td>
 
                       <td>
@@ -1327,6 +1372,10 @@ export default function UniversalAnalyticsDashboard() {
                       setDrawerSelection({
                         kind: "client",
                         clientName: row.client,
+                        activeLineOfBusiness:
+                          (filters.lineOfBusiness !== "ALL"
+                            ? filters.lineOfBusiness
+                            : row.line_of_business) || undefined,
                       })
                     }
                   >
@@ -1345,6 +1394,25 @@ export default function UniversalAnalyticsDashboard() {
                       План: <b>{formatMoney(row.planned_amount)} ₴</b>
                     </span>
                   </div>
+                  {row.total_qty_moved > 0 && (
+                    <div className={styles.movedInfoBlock}>
+                      <span className={styles.movedBadge}>
+                        Переміщено: {formatQty(row.total_qty_moved)}
+                      </span>
+                      {row.moved_parties.length > 0 && (
+                        <div className={styles.movedPartiesList}>
+                          {row.moved_parties.map((p, idx) => (
+                            <span
+                              key={`${row.contract_supplement}-mob-party-${idx}`}
+                              className={styles.movedPartyChip}
+                            >
+                              {p.party}: <b>{formatQty(p.moved_q)}</b>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                   <div className={styles.cellSub}>
                     Оплачено: {formatMoney(row.actual_payment_amount)} ₴ (
                     {row.payment_percent.toFixed(0)}%) · Залишок:{" "}
@@ -1374,10 +1442,8 @@ export default function UniversalAnalyticsDashboard() {
       <DetailDrawer
         selection={drawerSelection}
         onClose={() => setDrawerSelection(null)}
-        onSelectSupplement={(contractSupplement) =>
-          setDrawerSelection({ kind: "supplement", contractSupplement })
-        }
         supplements={view.supplements}
+        allSupplements={allSupplements}
         dataset={dataset}
         initData={initData}
       />

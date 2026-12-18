@@ -3,7 +3,7 @@ import { BiOrdersItem } from "@/types/types";
 import useSwipe from "@/hooks/useSwipe";
 import { useState, useEffect, useMemo } from "react";
 import toast from "react-hot-toast";
-import { Copy, Check } from "lucide-react";
+import { Copy, Check, Search, X } from "lucide-react";
 import {
   useReactTable,
   getCoreRowModel,
@@ -39,7 +39,42 @@ interface ProductTableProps {
   onSwipeRight?: (product: BiOrdersItem) => void;
   selectedProduct?: BiOrdersItem | null;
   hideTitle?: boolean;
+  searchQuery?: string;
+  onSearchChange?: (query: string) => void;
 }
+
+export const ProductTableSearchInput = ({
+  value,
+  onChange,
+  placeholder = "Пошук номенклатури...",
+}: {
+  value: string;
+  onChange: (query: string) => void;
+  placeholder?: string;
+}) => (
+  <div className={css.searchBox}>
+    <Search size={14} className={css.searchIcon} />
+    <input
+      type="text"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      className={css.searchInput}
+      aria-label={placeholder}
+    />
+    {value && (
+      <button
+        type="button"
+        onClick={() => onChange("")}
+        className={css.searchClearBtn}
+        aria-label="Очистити пошук"
+        title="Очистити пошук"
+      >
+        <X size={14} />
+      </button>
+    )}
+  </div>
+);
 
 interface SwipeableRowProps {
   children: React.ReactNode;
@@ -316,10 +351,15 @@ const ProductTable = ({
   onSwipeRight,
   selectedProduct,
   hideTitle = false,
+  searchQuery = "",
+  onSearchChange,
 }: ProductTableProps) => {
   const [isMobile, setIsMobile] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [groupBy, setGroupBy] = useState<'line_of_business' | 'warehouse'>('line_of_business');
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const isSearching = normalizedQuery.length > 0;
 
   const showSelectedDetails = useMemo(() => {
     return data ? data.some(item => item.qty_needed_selected !== undefined) : false;
@@ -344,8 +384,16 @@ const ProductTable = ({
     });
   };
 
-  const sortedData = data
-    ? [...data].sort((a, b) => {
+  const filteredData = useMemo(() => {
+    if (!data) return [];
+    if (!isSearching) return data;
+    return data.filter((item) =>
+      (item.product || "").toLowerCase().includes(normalizedQuery)
+    );
+  }, [data, isSearching, normalizedQuery]);
+
+  const sortedData = filteredData
+    ? [...filteredData].sort((a, b) => {
         const lineA = a.line_of_business || "";
         const lineB = b.line_of_business || "";
         const lineCompare = lineA.localeCompare(lineB);
@@ -396,6 +444,12 @@ const ProductTable = ({
     <div className={css.tableWrapper}>
       <div className={css.headerActions}>
         {!hideTitle && <h2 className={css.title}>{title}</h2>}
+        {isMobile && onSearchChange && (
+          <ProductTableSearchInput
+            value={searchQuery}
+            onChange={onSearchChange}
+          />
+        )}
         {data && data.length > 0 && (
           <div className={css.groupByToggle}>
             <span className={css.groupByLabel}>Групувати за:</span>
@@ -416,7 +470,7 @@ const ProductTable = ({
       </div>
       {sortedData && sortedData.length > 0 ? (
         Object.entries(groupedData).map(([topGroup, subGroups]) => {
-          const isTopExpanded = expandedGroups.has(topGroup);
+          const isTopExpanded = isSearching || expandedGroups.has(topGroup);
           
           const allKey = groupBy === 'line_of_business' ? 'Всі склади' : 'Всі види діяльності';
           const topLevelCount = subGroups[allKey] 
@@ -437,7 +491,7 @@ const ProductTable = ({
                 <div className={css.subGroupsContainer}>
                   {Object.entries(subGroups).map(([subGroup, orders]) => {
                     const subKey = `${topGroup}-${subGroup}`;
-                    const isSubExpanded = expandedGroups.has(subKey);
+                    const isSubExpanded = isSearching || expandedGroups.has(subKey);
                     return (
                       <div key={subKey} className={css.subGroupContainer}>
                         <h4 
@@ -550,6 +604,10 @@ const ProductTable = ({
             </div>
           );
         })
+      ) : isSearching ? (
+        <p className={css.emptySearchState}>
+          Нічого не знайдено за запитом «{searchQuery.trim()}»
+        </p>
       ) : (
         <p>Немає даних</p>
       )}

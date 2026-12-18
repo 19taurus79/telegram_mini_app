@@ -12,6 +12,11 @@ export type SupplementAvailabilitySummary =
   | "partial_deficit"
   | "deficit";
 
+export interface MovedParty {
+  party: string;
+  moved_q: number;
+}
+
 export interface AnalyticsOrderLine {
   id: string;
   contract_supplement: string;
@@ -33,6 +38,7 @@ export interface AnalyticsOrderLine {
   qty_fact: number;
   qty_needed: number;
   moved_qty: number;
+  parties?: MovedParty[];
   contract_type: string;
   loan_percentage: number;
   planned_amount: number;
@@ -124,6 +130,7 @@ export interface AggregatedSupplementRow {
   positions_count: number;
   total_qty_needed: number;
   total_qty_moved: number;
+  moved_parties: MovedParty[];
   availability_summary: SupplementAvailabilitySummary;
   in_stock_positions: number;
   other_warehouse_positions: number;
@@ -177,5 +184,5 @@ export interface DashboardComputedView {
 
 export type DrawerSelection =
   | { kind: "supplement"; contractSupplement: string }
-  | { kind: "client"; clientName: string }
+  | { kind: "client"; clientName: string; activeLineOfBusiness?: string }
   | null;

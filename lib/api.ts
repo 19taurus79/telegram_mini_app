@@ -2033,4 +2033,53 @@ export const requestDataUpdate = async (initData: string): Promise<RequestUpdate
   return data;
 };
 
+export interface NotificationPreferenceItem {
+  notification_type: string;
+  label: string;
+  description: string;
+  is_enabled: boolean;
+  muted_until: string | null;
+}
+
+export interface NotificationPreferencesResponse {
+  preferences: NotificationPreferenceItem[];
+  disabled: NotificationPreferenceItem[];
+  disabled_count: number;
+}
+
+export const getNotificationPreferences = async (
+  initData: string
+): Promise<NotificationPreferencesResponse> => {
+  const { data } = await axios.get<NotificationPreferencesResponse>(
+    "/notifications/preferences",
+    {
+      headers: {
+        "X-Telegram-Init-Data": initData,
+      },
+    }
+  );
+  return data;
+};
+
+export const updateNotificationPreference = async (
+  initData: string,
+  notificationType: string,
+  isEnabled: boolean
+): Promise<NotificationPreferencesResponse> => {
+  const { data } = await axios.put<NotificationPreferencesResponse>(
+    "/notifications/preferences",
+    {
+      notification_type: notificationType,
+      is_enabled: isEnabled,
+    },
+    {
+      headers: {
+        "Content-Type": "application/json",
+        "X-Telegram-Init-Data": initData,
+      },
+    }
+  );
+  return data;
+};
+
 export default axios;

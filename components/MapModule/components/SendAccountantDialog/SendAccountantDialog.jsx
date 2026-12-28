@@ -340,7 +340,7 @@ export default function SendAccountantDialog({
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
 
-  // Завантаження чистого статичного HTML-файлу відомості (без JS і без зовнішніх посилань)
+  // Завантаження автономного інтерактивного HTML-файлу (без інтернету, з чекбоксами та копіюванням)
   const handleDownloadStaticHtml = () => {
     const allTtns = Array.from(new Set(
       allDeliveryList
@@ -353,39 +353,63 @@ export default function SendAccountantDialog({
     const typeStr = isNp ? "Нова Пошта" : (isCO ? "Доставка з ЦО" : "Доставка / Самовивіз");
     const clientsStr = uniqueClients.length > 0 ? uniqueClients.join(", ") : (delivery?.client || "Не вказано");
     const noteText = comment.trim();
+    const storageKey = escapeHtml(`vidomist_${isNp ? ttn : (delivery?.id || "delivery")}_${groupedOrders.length}`);
 
     let totalItems = 0;
-    const sections = groupedOrders.map((ord) => {
-      const rows = ord.items.map((it, idx) => {
+    let totalQty = 0;
+    let totalWeight = 0;
+    const sections = groupedOrders.map((ord, oIdx) => {
+      const rows = ord.items.map((it, iIdx) => {
         totalItems += 1;
+        const itemKey = `o${oIdx}_i${iIdx}`;
         const prod = escapeHtml(it.nomenclature || it.product || "");
         const qty = Number(it.quantity || 0);
+        const weight = Number(it.weight || 0);
+        totalQty += qty;
+        totalWeight += weight;
+        const qtyStr = String(Math.round(qty * 1000) / 1000);
         const partiesHtml = (it.parties || []).length > 0
-          ? it.parties.map((p) => {
+          ? it.parties.map((p, pIdx) => {
               const pName = escapeHtml(p.party || "");
               const pQty = Number(p.moved_q || 0);
-              const pWh = p.warehouse ? `<div style="color:#475569;font-size:11px;margin-top:2px;">📍 ${escapeHtml(p.warehouse)}</div>` : "";
-              return `<div style="margin-bottom:4px;"><strong>${pName}</strong> — <strong>${pQty}</strong> шт${pWh}</div>`;
+              const pKey = `${itemKey}_p${pIdx}`;
+              const pWh = p.warehouse ? `<span class="party-wh">· ${escapeHtml(p.warehouse)}</span>` : "";
+              return `<div class="party-row" data-party-row="${pKey}">` +
+                `<input type="checkbox" class="party-cb" data-parent="${itemKey}" data-key="${pKey}" aria-label="Відмітити партію ${pName}">` +
+                `<button type="button" class="copy-chip party-code" data-copy="${pName}" title="Копіювати партію">${pName}</button>` +
+                `<span class="party-qty">— ${pQty} шт</span>${pWh}` +
+                `</div>`;
             }).join("")
-          : "—";
-        return `<tr>
-          <td style="text-align:center;color:#64748b;">${idx + 1}</td>
-          <td style="font-weight:500;">${prod}</td>
-          <td style="text-align:center;font-weight:bold;">${qty}</td>
+          : `<span class="no-party">⚠ Партія не призначена</span>`;
+        return `<tr class="item-row" data-item-key="${itemKey}" data-order-group="g${oIdx}">
+          <td class="cb-cell"><input type="checkbox" class="item-cb" data-key="${itemKey}" aria-label="Відмітити позицію"></td>
+          <td>
+            <button type="button" class="copy-plain prod-name" data-copy="${prod}" title="Копіювати назву товару">${prod}</button>
+            ${weight > 0 ? `<div class="item-sub">Вага: ${Math.round(weight * 1000) / 1000} кг</div>` : ""}
+          </td>
+          <td class="qty-cell"><button type="button" class="copy-plain" data-copy="${qtyStr}" title="Копіювати кількість">${qtyStr} шт</button></td>
           <td>${partiesHtml}</td>
         </tr>`;
       }).join("");
 
       const meta = [
-        `<span><strong>Клієнт:</strong> ${escapeHtml(ord.client)}</span>`,
-        `<span><strong>Доповнення:</strong> <span class="order-badge">#${escapeHtml(ord.order_ref)}</span></span>`,
         ord.manager ? `<span><strong>Менеджер:</strong> ${escapeHtml(ord.manager)}</span>` : "",
         ord.address ? `<span><strong>Адреса:</strong> ${escapeHtml(ord.address)}</span>` : "",
-        ord.comment ? `<span style="color:#b45309;"><strong>Примітка:</strong> ${escapeHtml(ord.comment)}</span>` : "",
-      ].filter(Boolean).join(" &nbsp;│&nbsp; ");
+      ].filter(Boolean).join(" &nbsp;·&nbsp; ");
 
-      return `<tr style="background:#f1f5f9;border-top:2px solid #94a3b8;">
-        <td colspan="4" style="padding:9px 12px;font-size:13px;color:#1e293b;line-height:1.6;">${meta}</td>
+      const oClient = escapeHtml(ord.client);
+      const oRef = escapeHtml(ord.order_ref);
+      return `<tr class="order-header-row" data-order-header="g${oIdx}">
+        <td colspan="4">
+          <div class="order-header">
+            <div>
+              <button type="button" class="copy-plain client-name" data-copy="${oClient}" title="Копіювати клієнта">${oClient}</button>
+              ${meta ? `<div class="order-meta">${meta}</div>` : ""}
+              ${ord.comment ? `<div class="order-note"><strong>Примітка заявки:</strong> ${escapeHtml(ord.comment)}</div>` : ""}
+            </div>
+            <button type="button" class="copy-chip order-badge" data-copy="${oRef}" title="Копіювати номер доповнення">#${oRef}</button>
+          </div>
+        </td>
       </tr>${rows}`;
     }).join("");
 
@@ -393,46 +417,234 @@ export default function SendAccountantDialog({
 <html lang="uk">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Відомість доставки${isNp ? ` - ТТН ${escapeHtml(ttn)}` : ""}</title>
   <style>
-    body { font-family: Arial, sans-serif; margin: 20px; color: #111; background: #fff; font-size: 13px; line-height: 1.4; }
-    .header { text-align: center; border-bottom: 2px solid #0284c7; padding-bottom: 12px; margin-bottom: 20px; }
-    h2 { margin: 0 0 6px 0; color: #0f172a; font-size: 20px; }
-    .meta { font-size: 13px; color: #64748b; }
-    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #f8fafc; padding: 14px; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 20px; font-size: 13px; }
-    .ttn-badge { display: inline-block; background: #e0f2fe; color: #0369a1; font-weight: bold; padding: 2px 8px; border-radius: 4px; }
-    .order-badge { display: inline-block; background: #e2e8f0; color: #0f172a; font-weight: bold; padding: 1px 6px; border-radius: 4px; font-family: monospace; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 30px; font-size: 13px; }
-    th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
-    th { background-color: #0f172a; color: #ffffff; font-weight: 600; }
-    @media print { body { margin: 0; font-size: 12px; } th { background-color: #333 !important; color: #fff !important; -webkit-print-color-adjust: exact; } }
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; margin: 0; padding: 18px; color: #0f172a; background: #f1f5f9; font-size: 13px; line-height: 1.45; }
+    .wrap { max-width: 1080px; margin: 0 auto; }
+    .topbar { position: sticky; top: 0; z-index: 20; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; box-shadow: 0 3px 12px rgba(15,23,42,0.06); }
+    .topbar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    h2 { margin: 0; font-size: 19px; color: #0f172a; }
+    .meta { font-size: 12px; color: #64748b; margin-top: 2px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn { border: 1px solid #cbd5e1; background: #fff; color: #1e293b; border-radius: 7px; padding: 7px 11px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .btn:hover { background: #f8fafc; border-color: #94a3b8; }
+    .btn.active { background: #eff6ff; border-color: #3b82f6; color: #1d4ed8; }
+    .progress-wrap { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+    .progress-track { flex: 1; height: 8px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: #10b981; transition: width 0.2s ease; }
+    .progress-text { font-size: 12px; font-weight: 700; color: #334155; white-space: nowrap; }
+    .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 14px; background: #fff; padding: 12px 14px; border-radius: 10px; border: 1px solid #cbd5e1; margin-bottom: 12px; font-size: 13px; }
+    .comment-box { background: #eff6ff; border: 1px solid #93c5fd; color: #1e3a8a; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
+    .table-card { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { background: #0f172a; color: #fff; text-align: left; padding: 9px 12px; font-size: 12px; font-weight: 600; }
+    td { border-bottom: 1px solid #e2e8f0; padding: 10px 12px; vertical-align: top; }
+    .order-header-row td { background: #f8fafc; border-top: 2px solid #94a3b8; padding: 10px 12px; }
+    .order-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .client-name { font-size: 15px; font-weight: 700; color: #0f172a; }
+    .order-meta { font-size: 12px; color: #475569; margin-top: 3px; }
+    .order-note { margin-top: 5px; display: inline-block; background: #fef3c7; border: 1px solid #fcd34d; color: #92400e; border-radius: 5px; padding: 3px 8px; font-size: 12px; }
+    .cb-cell { width: 42px; text-align: center; }
+    .item-cb { width: 18px; height: 18px; accent-color: #10b981; cursor: pointer; }
+    .party-cb { width: 15px; height: 15px; accent-color: #059669; cursor: pointer; }
+    .item-row.checked { background: #ecfdf5; box-shadow: inset 4px 0 0 #10b981; }
+    .item-row.checked .prod-name { color: #065f46; }
+    .item-row.hidden-row, .order-header-row.hidden-row { display: none; }
+    .prod-name { font-weight: 600; color: #0f172a; text-align: left; }
+    .item-sub { font-size: 11px; color: #64748b; margin-top: 3px; }
+    .qty-cell { width: 100px; white-space: nowrap; font-weight: 700; }
+    .party-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 7px; background: #f8fafc; margin-bottom: 5px; }
+    .party-row:last-child { margin-bottom: 0; }
+    .party-row.checked { background: #d1fae5; border-color: #6ee7b7; }
+    .party-qty { font-weight: 700; color: #334155; }
+    .party-wh { font-size: 12px; color: #475569; }
+    .no-party { display: inline-block; background: #fef3c7; border: 1px solid #fcd34d; color: #92400e; border-radius: 5px; padding: 3px 8px; font-size: 12px; font-weight: 600; }
+    .copy-plain { background: transparent; border: 1px solid transparent; border-radius: 5px; padding: 2px 5px; margin: -2px -5px; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+    .copy-plain:hover { background: #e0f2fe; border-color: #7dd3fc; color: #0369a1; }
+    .copy-chip { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 700; border-radius: 5px; padding: 2px 8px; border: 1px solid #cbd5e1; background: #fff; color: #0f172a; cursor: pointer; }
+    .copy-chip:hover { background: #e0f2fe; border-color: #38bdf8; color: #0369a1; }
+    .ttn-badge { background: #e0f2fe; border-color: #7dd3fc; color: #0369a1; }
+    .order-badge { background: #e2e8f0; }
+    .copied { background: #dcfce7 !important; border-color: #86efac !important; color: #15803d !important; }
+    .toast { position: fixed; bottom: 18px; right: 18px; background: #0f172a; color: #fff; padding: 9px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; z-index: 100; }
+    .toast.show { opacity: 1; }
+    @media print {
+      body { background: #fff; padding: 0; font-size: 12px; }
+      .topbar { position: static; box-shadow: none; border: none; border-bottom: 2px solid #0f172a; border-radius: 0; padding: 0 0 10px 0; }
+      .controls, .progress-wrap, .cb-cell, .party-cb, .toast { display: none !important; }
+      .item-row.hidden-row, .order-header-row.hidden-row { display: table-row !important; }
+      .table-card { border: 1px solid #475569; }
+      th { background: #333 !important; color: #fff !important; -webkit-print-color-adjust: exact; }
+      .item-row.checked { background: #f1f5f9 !important; box-shadow: none; }
+    }
   </style>
 </head>
 <body>
-  <div class="header">
-    <h2>Відомість на відвантаження${isNp ? ` (ТТН ${escapeHtml(ttn)})` : ""}</h2>
-    <div class="meta">Дата: ${escapeHtml(date)} | Тип: ${escapeHtml(typeStr)}</div>
+<div class="wrap">
+  <div class="topbar">
+    <div class="topbar-row">
+      <div>
+        <h2>Відомість на відвантаження${isNp ? ` (ТТН ${escapeHtml(ttn)})` : ""}</h2>
+        <div class="meta">Дата: ${escapeHtml(date)} &nbsp;·&nbsp; Автономний режим (клік по партії / коду — копіює в буфер)</div>
+      </div>
+      <div class="controls">
+        <button type="button" class="btn" id="btnFilter">Тільки неопрацьовані</button>
+        <button type="button" class="btn" id="btnMarkAll">Відмітити всі</button>
+        <button type="button" class="btn" id="btnPrint">Друк</button>
+      </div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="progress-text" id="progressText">Опрацьовано: 0 з ${totalItems}</div>
+    </div>
   </div>
   <div class="info-grid">
     <div><strong>Клієнт(и):</strong> ${escapeHtml(clientsStr)}</div>
-    <div><strong>${isNp ? "Номер ТТН" : "Тип"}:</strong> ${isNp ? `<span class="ttn-badge">${escapeHtml(ttn)}</span>` : escapeHtml(typeStr)}</div>
+    <div><strong>${isNp ? "Номер ТТН" : "Тип"}:</strong> ${isNp ? `<button type="button" class="copy-chip ttn-badge" data-copy="${escapeHtml(ttn)}">${escapeHtml(ttn)}</button>` : escapeHtml(typeStr)}</div>
     <div><strong>Менеджер:</strong> ${escapeHtml(leadManager || "Не вказано")}</div>
-    <div><strong>Дата відвантаження:</strong> ${escapeHtml(date)}</div>
-    <div><strong>Кількість заявок / доповнень:</strong> ${groupedOrders.length}</div>
-    <div><strong>Всього позицій:</strong> ${totalItems}</div>
-    ${noteText ? `<div style="grid-column:span 2;color:#0056b3;"><strong>Коментар для бухгалтера:</strong> ${escapeHtml(noteText)}</div>` : ""}
+    <div><strong>Заявок / позицій:</strong> ${groupedOrders.length} / ${totalItems}</div>
+    <div><strong>Загальна к-сть:</strong> ${Math.round(totalQty * 1000) / 1000} шт</div>
+    <div><strong>Загальна вага:</strong> ${Math.round(totalWeight * 1000) / 1000} кг</div>
   </div>
-  <table>
-    <thead>
-      <tr>
-        <th style="width:5%;text-align:center;">№</th>
-        <th style="width:48%;">Товар / Номенклатура</th>
-        <th style="width:14%;text-align:center;">К-сть</th>
-        <th style="width:33%;">Складські партії</th>
-      </tr>
-    </thead>
-    <tbody>${sections}</tbody>
-  </table>
+  ${noteText ? `<div class="comment-box"><strong>Коментар від логіста:</strong> ${escapeHtml(noteText)}</div>` : ""}
+  <div class="table-card">
+    <table>
+      <thead>
+        <tr>
+          <th class="cb-cell">✓</th>
+          <th>Товар / Номенклатура</th>
+          <th style="width:100px;">К-сть</th>
+          <th>Складські партії (клік — копіювати партію)</th>
+        </tr>
+      </thead>
+      <tbody>${sections}</tbody>
+    </table>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+(function() {
+  var STORAGE_KEY = "${storageKey}";
+  var filterOnlyUnchecked = false;
+  var toastTimer = null;
+  var checked = {};
+  try { var saved = localStorage.getItem(STORAGE_KEY); if (saved) checked = JSON.parse(saved) || {}; } catch (e) {}
+  function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(checked)); } catch (e) {} }
+  function showToast(msg) {
+    var el = document.getElementById("toast");
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add("show");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function() { el.classList.remove("show"); }, 1600);
+  }
+  function copyText(text, btn) {
+    function done() {
+      if (btn) { btn.classList.add("copied"); setTimeout(function() { btn.classList.remove("copied"); }, 1200); }
+      showToast("Скопійовано: " + text);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(fallback);
+    } else { fallback(); }
+    function fallback() {
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.top = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        done();
+      } catch (e) { showToast("Не вдалося скопіювати"); }
+    }
+  }
+  function syncUI() {
+    var itemRows = document.querySelectorAll(".item-row");
+    var total = itemRows.length;
+    var doneCount = 0;
+    var groupVisible = {};
+    itemRows.forEach(function(row) {
+      var key = row.getAttribute("data-item-key");
+      var grp = row.getAttribute("data-order-group");
+      var isDone = !!checked[key];
+      var cb = row.querySelector(".item-cb");
+      if (cb) cb.checked = isDone;
+      row.classList.toggle("checked", isDone);
+      if (isDone) doneCount++;
+      row.querySelectorAll(".party-cb").forEach(function(pcb) {
+        var pDone = isDone || !!checked[pcb.getAttribute("data-key")];
+        pcb.checked = pDone;
+        var prow = pcb.closest(".party-row");
+        if (prow) prow.classList.toggle("checked", pDone);
+      });
+      var hide = filterOnlyUnchecked && isDone;
+      row.classList.toggle("hidden-row", hide);
+      if (!hide) groupVisible[grp] = true;
+    });
+    document.querySelectorAll(".order-header-row").forEach(function(h) {
+      h.classList.toggle("hidden-row", filterOnlyUnchecked && !groupVisible[h.getAttribute("data-order-header")]);
+    });
+    var pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+    var fill = document.getElementById("progressFill");
+    var text = document.getElementById("progressText");
+    if (fill) fill.style.width = pct + "%";
+    if (text) text.textContent = "Опрацьовано: " + doneCount + " з " + total + " (" + pct + "%)";
+  }
+  document.querySelectorAll(".item-cb").forEach(function(cb) {
+    cb.addEventListener("change", function() {
+      var key = cb.getAttribute("data-key");
+      var row = cb.closest(".item-row");
+      if (cb.checked) {
+        checked[key] = true;
+        if (row) row.querySelectorAll(".party-cb").forEach(function(p) { checked[p.getAttribute("data-key")] = true; });
+      } else {
+        delete checked[key];
+        if (row) row.querySelectorAll(".party-cb").forEach(function(p) { delete checked[p.getAttribute("data-key")]; });
+      }
+      saveState(); syncUI();
+    });
+  });
+  document.querySelectorAll(".party-cb").forEach(function(pcb) {
+    pcb.addEventListener("change", function() {
+      var pKey = pcb.getAttribute("data-key");
+      var parentKey = pcb.getAttribute("data-parent");
+      var row = pcb.closest(".item-row");
+      if (pcb.checked) checked[pKey] = true; else delete checked[pKey];
+      if (row) {
+        var allDone = true;
+        var list = row.querySelectorAll(".party-cb");
+        if (!list.length) allDone = false;
+        list.forEach(function(el) { if (!checked[el.getAttribute("data-key")]) allDone = false; });
+        if (allDone) checked[parentKey] = true; else delete checked[parentKey];
+      }
+      saveState(); syncUI();
+    });
+  });
+  document.querySelectorAll("[data-copy]").forEach(function(btn) {
+    btn.addEventListener("click", function() { copyText(btn.getAttribute("data-copy") || "", btn); });
+  });
+  var bf = document.getElementById("btnFilter");
+  if (bf) bf.addEventListener("click", function() {
+    filterOnlyUnchecked = !filterOnlyUnchecked;
+    bf.classList.toggle("active", filterOnlyUnchecked);
+    bf.textContent = filterOnlyUnchecked ? "Показати всі" : "Тільки неопрацьовані";
+    syncUI();
+  });
+  var bm = document.getElementById("btnMarkAll");
+  if (bm) bm.addEventListener("click", function() {
+    document.querySelectorAll(".item-cb, .party-cb").forEach(function(cb) { checked[cb.getAttribute("data-key")] = true; });
+    saveState(); syncUI(); showToast("Усі позиції відмічено");
+  });
+  var bp = document.getElementById("btnPrint");
+  if (bp) bp.addEventListener("click", function() { window.print(); });
+  syncUI();
+})();
+</script>
 </body>
 </html>`;
 
@@ -446,7 +658,7 @@ export default function SendAccountantDialog({
     a.click();
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast.success("HTML-відомість завантажено (без посилань і скриптів)");
+    toast.success("Інтерактивну HTML-відомість завантажено (працює без інтернету)");
   };
 
   // Генерація посилання mailto для відкриття поштової програми (Outlook, Thunderbird тощо)
@@ -1024,10 +1236,10 @@ ${itemsText}`;
                 className={css.mailClientBtn}
                 onClick={handleDownloadStaticHtml}
                 disabled={isSending}
-                title="Завантажити чистий статичний HTML-файл (без скриптів і посилань) для вкладення у лист"
+                title="Завантажити автономний інтерактивний HTML-файл (чекбокси, підсвітка, копіювання партій — працює без інтернету)"
               >
                 <Download size={15} />
-                <span>Завантажити HTML-відомість (для Outlook)</span>
+                <span>Завантажити інтерактивну HTML-відомість (офлайн)</span>
               </button>
 
               <div className={css.primaryActions}>

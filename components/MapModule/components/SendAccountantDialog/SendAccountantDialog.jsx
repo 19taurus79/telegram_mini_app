@@ -26,6 +26,7 @@ export default function SendAccountantDialog({
   const [isSending, setIsSending] = useState(false);
   const [isMailClientOpened, setIsMailClientOpened] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
+  const [sheetUrl, setSheetUrl] = useState("");
 
   const updateDeliveries = useApplicationsStore((state) => state.updateDeliveries);
   const queryClient = useQueryClient();
@@ -38,6 +39,7 @@ export default function SendAccountantDialog({
     if (!isOpen) {
       setIsMailClientOpened(false);
       setIsMinimized(false);
+      setSheetUrl("");
     }
   }, [isOpen]);
 
@@ -330,18 +332,53 @@ export default function SendAccountantDialog({
   };
 
   // Генерація посилання mailto для відкриття поштової програми (Outlook, Thunderbird тощо)
-  const handleOpenMailClient = () => {
+  const handleOpenMailClient = async () => {
     if (!currentAccountant?.email) {
       toast.error("У обраного бухгалтера не вказано Email");
       return;
     }
 
+    const allDeliveryIds = Array.from(new Set(
+      allDeliveryList
+        .map(d => parseInt(d?.id, 10))
+        .filter(id => !isNaN(id))
+    ));
     const allTtns = Array.from(new Set(
       allDeliveryList
         .map(d => (d?.ttn || "").toString().trim())
         .filter(Boolean)
     ));
     const ttn = allTtns.join(", ");
+
+    // Спочатку створюємо посилання на інтерактивну відомість на бекенді
+    let preparedSheetUrl = sheetUrl;
+    if (!preparedSheetUrl) {
+      setIsSending(true);
+      try {
+        const initData = getInitData();
+        const prepRes = await sendDeliveryToAccountant(
+          {
+            delivery_id: parseInt(delivery?.id || allDeliveryIds[0], 10),
+            delivery_ids: allDeliveryIds,
+            accountant_id: currentAccountant.id,
+            channels: ["prepare_sheet"],
+            comment: comment.trim() || undefined,
+            orders: groupedOrders,
+            ttn: ttn || delivery?.ttn || undefined,
+          },
+          initData
+        );
+        if (prepRes?.sheet_url) {
+          preparedSheetUrl = prepRes.sheet_url;
+          setSheetUrl(prepRes.sheet_url);
+        }
+      } catch (err) {
+        console.warn("Could not prepare interactive sheet link before mailto:", err);
+      } finally {
+        setIsSending(false);
+      }
+    }
+
     const isNp = allTtns.length > 0 && ttn !== "Не вказано";
     const date = delivery?.delivery_date || delivery?.date || new Date().toLocaleDateString("uk-UA");
 
@@ -392,7 +429,11 @@ ${itemsText}`;
 
     const allOrdersText = orderBlocks.length > 0 ? orderBlocks.join("\n\n") : "(замовлення відсутні)";
 
-    let body = `Доброго дня!\n\nІнформація щодо відвантаження (${typeStr}):\n${ttnLine}- Дата: ${date}\n- Кількість заявок / доповнень: ${groupedOrders.length}\n\n${allOrdersText}\n`;
+    const sheetBlock = preparedSheetUrl
+      ? `Інтерактивна відомість (чекбокси, підсвітка рядків, копіювання партій у 1 клік):\n${preparedSheetUrl}\n\n`
+      : "";
+
+    let body = `Доброго дня!\n\n${sheetBlock}Інформація щодо відвантаження (${typeStr}):\n${ttnLine}- Дата: ${date}\n- Кількість заявок / доповнень: ${groupedOrders.length}\n\n${allOrdersText}\n`;
 
     if (comment.trim()) {
       body += `\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nКоментар для бухгалтера: ${comment.trim()}\n`;
@@ -410,8 +451,7 @@ ${itemsText}`;
       // Ігноруємо помилки доступу до буфера
     }
 
-    // Відкриваємо системну поштову програму через window.open з автоматичним закриттям порожньої вкладки.
-    // Створення нового вікна віддає системний фокус ОС Windows, завдяки чому Outlook розгортається поверх браузера.
+    // Відкриваємо системну поштову програму (із fallback на location.href після async-запиту)
     try {
       const mailWindow = window.open(mailtoUrl, "_blank");
       if (mailWindow) {
@@ -420,6 +460,8 @@ ${itemsText}`;
             mailWindow.close();
           } catch {}
         }, 1200);
+      } else {
+        window.location.href = mailtoUrl;
       }
     } catch {
       window.location.href = mailtoUrl;
@@ -429,10 +471,15 @@ ${itemsText}`;
     // Згортаємо модалку у плаваючий компактний віджет для швидкого підтвердження
     setIsMinimized(true);
 
-    toast.success("Поштову програму відкрито! Вікно згорнуто для підтвердження відправки.", {
-      duration: 6000,
-      icon: "✉️"
-    });
+    toast.success(
+      preparedSheetUrl
+        ? "Поштову програму відкрито! Посилання на інтерактивну відомість додано в лист."
+        : "Поштову програму відкрито! Вікно згорнуто для підтвердження відправки.",
+      {
+        duration: 6000,
+        icon: "✉️"
+      }
+    );
   };
 
   const handleSendAutomatic = async () => {

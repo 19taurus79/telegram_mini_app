@@ -521,6 +521,34 @@ export interface AccountantSheetData {
   orders: AccountantSheetOrder[];
 }
 
+export interface LatestAccountantSheetSummary {
+  has_sheet: boolean;
+  token?: string;
+  sheet_url?: string;
+  status?: "sent" | "in_progress" | "completed" | "question";
+  accountant_name?: string;
+  sent_at?: string | null;
+  completed_at?: string | null;
+  question_text?: string;
+  checked_count?: number;
+  total_count?: number;
+}
+
+export const getLatestAccountantSheetForDelivery = async (
+  deliveryId: number | string,
+  initData: string
+) => {
+  const { data } = await axios.get<LatestAccountantSheetSummary>(
+    `/delivery/${encodeURIComponent(String(deliveryId))}/accountant-sheet`,
+    {
+      headers: {
+        "X-Telegram-Init-Data": initData,
+      },
+    }
+  );
+  return data;
+};
+
 export const getAccountantSheet = async (token: string) => {
   const { data } = await axios.get<AccountantSheetData>(
     `/accountant-sheet/${encodeURIComponent(token)}`

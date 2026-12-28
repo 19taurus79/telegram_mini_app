@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import css from "./EditDeliveryModal.module.css";
 import { useApplicationsStore } from "../../store/applicationsStore";
 import { getInitData } from "@/lib/getInitData";
-import { getRemainsByProduct, updateDeliveryData, sendDeliveryData, splitDelivery } from "@/lib/api";
+import { getRemainsByProduct, updateDeliveryData, sendDeliveryData, splitDelivery, getLatestAccountantSheetForDelivery } from "@/lib/api";
 import toast from "react-hot-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import DetailsOrdersByProduct from "@/components/DetailsOrdersByProduct/DetailsOrdersByProduct";
@@ -94,6 +94,32 @@ export default function EditDeliveryModal() {
   const [showPartiesWarning, setShowPartiesWarning] = useState(false);
   const [pendingAction, setPendingAction] = useState(null);
   const [isAccountantDialogOpen, setIsAccountantDialogOpen] = useState(false);
+  const [latestSheet, setLatestSheet] = useState(null);
+  const [sheetRefreshKey, setSheetRefreshKey] = useState(0);
+
+  const primaryDeliveryId = selectedDeliveries[0]?.id;
+
+  useEffect(() => {
+    if (!isEditDeliveryModalOpen || !primaryDeliveryId) {
+      setLatestSheet(null);
+      return;
+    }
+    let active = true;
+    const loadLatestSheet = async () => {
+      try {
+        const res = await getLatestAccountantSheetForDelivery(primaryDeliveryId, getInitData());
+        if (active) {
+          setLatestSheet(res && res.has_sheet ? res : null);
+        }
+      } catch {
+        if (active) setLatestSheet(null);
+      }
+    };
+    loadLatestSheet();
+    return () => {
+      active = false;
+    };
+  }, [isEditDeliveryModalOpen, primaryDeliveryId, sheetRefreshKey]);
 
   // Состояния Drag & Drop и умной замены партий
   const [swapTarget, setSwapTarget] = useState(null); // { itemIdx, partyIdx } | null
@@ -1592,6 +1618,44 @@ export default function EditDeliveryModal() {
               }
               return null;
             })()}
+            {latestSheet?.has_sheet && latestSheet?.sheet_url && (() => {
+              const st = latestSheet.status || "sent";
+              const progressText =
+                latestSheet.total_count > 0
+                  ? ` (${latestSheet.checked_count || 0}/${latestSheet.total_count})`
+                  : "";
+              const label =
+                st === "completed"
+                  ? "Виписано ✓"
+                  : st === "question"
+                  ? "Є питання"
+                  : st === "in_progress"
+                  ? `В роботі${progressText}`
+                  : "Відкрити відомість";
+              const style =
+                st === "completed"
+                  ? { background: "rgba(16, 185, 129, 0.16)", borderColor: "rgba(16, 185, 129, 0.5)", color: "#34d399" }
+                  : st === "question"
+                  ? { background: "rgba(245, 158, 11, 0.16)", borderColor: "rgba(245, 158, 11, 0.5)", color: "#fbbf24" }
+                  : { background: "rgba(56, 189, 248, 0.14)", borderColor: "rgba(56, 189, 248, 0.45)", color: "#7dd3fc" };
+              const title =
+                st === "question" && latestSheet.question_text
+                  ? `Питання від бухгалтера: ${latestSheet.question_text}. Натисніть, щоб відкрити відомість`
+                  : "Натисніть, щоб відкрити інтерактивну відомість бухгалтера";
+
+              return (
+                <a
+                  href={latestSheet.sheet_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={css.accountantBadge}
+                  style={{ ...style, textDecoration: "none", cursor: "pointer" }}
+                  title={title}
+                >
+                  🔗 {label}
+                </a>
+              );
+            })()}
             {primaryDelivery.client && (
               <span className={css.clientSubtitle} title={primaryDelivery.client}>
                 • {primaryDelivery.client}
@@ -2662,6 +2726,7 @@ export default function EditDeliveryModal() {
         onClose={() => setIsAccountantDialogOpen(false)}
         onSuccess={() => {
           queryClient.invalidateQueries({ queryKey: ["deliveries"] });
+          setSheetRefreshKey((k) => k + 1);
         }}
       />
     </div>

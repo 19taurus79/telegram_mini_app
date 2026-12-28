@@ -79,6 +79,19 @@ async function copyTextWithFallback(text: string): Promise<boolean> {
   }
 }
 
+function parseArrayField<T>(value: unknown): T[] {
+  if (Array.isArray(value)) return value as T[];
+  if (typeof value === "string") {
+    try {
+      const parsed = JSON.parse(value) as unknown;
+      return Array.isArray(parsed) ? (parsed as T[]) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
 function buildItemKey(orderIdx: number, orderRef: string, itemIdx: number, item: AccountantSheetItem): string {
   if (item.key) return item.key;
   return `o${orderIdx}_${orderRef}_i${itemIdx}_${item.product}`;
@@ -124,15 +137,20 @@ export default function AccountantSheetPage() {
       try {
         const data = await getAccountantSheet(token);
         if (!active) return;
-        if (!data || typeof data !== "object" || !Array.isArray(data.orders)) {
+        if (!data || typeof data !== "object") {
+          setErrorMessage("Некоректна відповідь сервера при завантаженні відомості.");
+          return;
+        }
+        const parsedOrders = parseArrayField<AccountantSheetData["orders"][number]>(data.orders);
+        if (!Array.isArray(data.orders) && typeof data.orders !== "string") {
           setErrorMessage("Некоректна відповідь сервера при завантаженні відомості.");
           return;
         }
         const normalized: AccountantSheetData = {
           ...data,
-          delivery_ids: Array.isArray(data.delivery_ids) ? data.delivery_ids : [],
-          checked_keys: Array.isArray(data.checked_keys) ? data.checked_keys : [],
-          orders: data.orders,
+          delivery_ids: parseArrayField<number>(data.delivery_ids),
+          checked_keys: parseArrayField<string>(data.checked_keys),
+          orders: parsedOrders,
         };
         setSheet(normalized);
 

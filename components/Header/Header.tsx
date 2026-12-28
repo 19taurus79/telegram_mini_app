@@ -124,7 +124,7 @@ function Header() {
           if (typeof window !== "undefined" && !window.Telegram?.WebApp?.initData) {
             localStorage.removeItem("telegram_init_data");
           }
-          if (pathname !== "/login") {
+          if (pathname !== "/login" && !pathname?.startsWith("/accountant/sheet")) {
             router.replace("/login");
           }
         }
@@ -171,7 +171,7 @@ function Header() {
     return pathname.startsWith(href);
   };
 
-  if (pathname === '/login') {
+  if (pathname === '/login' || pathname?.startsWith('/accountant/sheet')) {
     return null;
   }
 

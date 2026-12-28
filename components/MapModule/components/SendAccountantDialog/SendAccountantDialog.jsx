@@ -538,6 +538,9 @@ ${itemsText}`;
         let msg = `Дані надіслано бухгалтеру (${currentAccountant.name})!`;
         if (res.telegram?.success) msg += " Telegram ✓";
         if (res.email?.success) msg += " Email ✓";
+        if (res.sheet_url) {
+          msg += " Посилання на інтерактивну відомість створено ✓";
+        }
         
         toast.success(msg, { duration: 5000 });
 

@@ -1016,7 +1016,7 @@ export default function EditDeliveryModal() {
         };
       });
 
-  const executeReady = async () => {
+  const executeReady = async ({ openAccountantAfter = false } = {}) => {
     setIsSaving(true);
     const updatedDeliveries = selectedDeliveries.map(delivery => {
       const deliveryUpdatedItems = validatedItems
@@ -1045,7 +1045,9 @@ export default function EditDeliveryModal() {
       const prevWeight = parseFloat(delivery.total_weight) || 0;
       const newTotalWeight = calculatedWeight > 0 ? calculatedWeight : (prevWeight > 0 ? prevWeight : undefined);
       const isWarehouse = delivery.status === "Доставка на склад" || delivery.status?.toLowerCase().includes("склад");
-      const targetStatus = isAlreadyInWork ? (delivery.status || "В роботі") : (isWarehouse ? "Виконано" : "В роботі");
+      const targetStatus = (isAlreadyInWork || openAccountantAfter)
+        ? (delivery.status || "В роботі")
+        : (isWarehouse ? "Виконано" : "В роботі");
       return { ...delivery, status: targetStatus, items: deliveryUpdatedItems, total_weight: newTotalWeight || prevWeight || 1.0 };
     });
 
@@ -1063,9 +1065,11 @@ export default function EditDeliveryModal() {
       updateDeliveries(updatedDeliveries);
       queryClient.invalidateQueries({ queryKey: ["deliveries"] });
 
-      if (isAlreadyInWork) {
+      if (openAccountantAfter) {
+        toast.success("Зміни збережено перед відправкою бухгалтеру");
+        setIsAccountantDialogOpen(true);
+      } else if (isAlreadyInWork) {
         toast.success("Зміни збережено");
-        setIsEditDeliveryModalOpen(false);
       } else {
         toast.success("Доставки оновлено та переведено в роботу");
 
@@ -1182,10 +1186,33 @@ export default function EditDeliveryModal() {
     await executeCODelivery();
   };
 
+  const handleOpenAccountantDialog = async () => {
+    const hasItems = deliveryItems.some(i => (parseFloat(i.quantity) || 0) > 0);
+    if (!hasItems) {
+      toast.error("Немає товарів для відправки");
+      return;
+    }
+    const itemsWithErrors = validatedItems.filter(item => item.hasError && (parseFloat(item.quantity) || 0) > 0);
+    const mismatch = itemsWithErrors.find(i => i.errorType === "mismatch");
+    if (mismatch) {
+      toast.error(`Невідповідність кількості у товарі: ${mismatch.product}.`);
+      return;
+    }
+    const noPartiesItems = itemsWithErrors.filter(i => i.errorType === "no_parties" || i.errorType === "unassigned");
+    if (noPartiesItems.length > 0) {
+      setPendingAction("accountant");
+      setShowPartiesWarning(true);
+      return;
+    }
+    await executeReady({ openAccountantAfter: true });
+  };
+
   const handlePartiesWarningContinue = async () => {
     setShowPartiesWarning(false);
     if (pendingAction === "ready") {
       await executeReady();
+    } else if (pendingAction === "accountant") {
+      await executeReady({ openAccountantAfter: true });
     } else if (pendingAction === "co") {
       await executeCODelivery();
     }
@@ -1627,14 +1654,7 @@ export default function EditDeliveryModal() {
             return (
               <button
                 className={`${css.btnSecondary} ${isAllSent ? css.btnAccountantSent : ""}`}
-                onClick={() => {
-                  const hasItems = deliveryItems.some(i => (parseFloat(i.quantity) || 0) > 0);
-                  if (!hasItems) {
-                    toast.error("Немає товарів для відправки");
-                    return;
-                  }
-                  setIsAccountantDialogOpen(true);
-                }}
+                onClick={handleOpenAccountantDialog}
                 disabled={isSaving}
                 title={isAllSent
                   ? `Дані вже надіслано бухгалтеру (${selectedDeliveries.find(d => d.accountant_name)?.accountant_name || ""}). Натисніть для повторної відправки`

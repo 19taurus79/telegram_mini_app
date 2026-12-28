@@ -474,7 +474,101 @@ export interface SendToAccountantResponse {
   mailto_url: string;
   warnings?: string[];
   printable_html?: string;
+  sheet_token?: string;
+  sheet_url?: string;
 }
+
+export interface AccountantSheetParty {
+  party: string;
+  moved_q: number;
+  warehouse?: string;
+}
+
+export interface AccountantSheetItem {
+  key?: string;
+  product: string;
+  nomenclature?: string;
+  quantity: number;
+  weight?: number;
+  line_of_business?: string;
+  parties: AccountantSheetParty[];
+}
+
+export interface AccountantSheetOrder {
+  order_ref: string;
+  client: string;
+  manager?: string;
+  address?: string;
+  comment?: string;
+  items: AccountantSheetItem[];
+}
+
+export interface AccountantSheetData {
+  token: string;
+  delivery_ids: number[];
+  status: "sent" | "in_progress" | "completed" | "question";
+  delivery_type?: string;
+  delivery_date?: string;
+  ttn?: string;
+  accountant_name?: string;
+  sent_at?: string;
+  updated_at?: string;
+  updated_after_sent?: boolean;
+  completed_at?: string;
+  comment?: string;
+  question_text?: string;
+  checked_keys?: string[];
+  orders: AccountantSheetOrder[];
+}
+
+export const getAccountantSheet = async (token: string) => {
+  const { data } = await axios.get<AccountantSheetData>(
+    `/accountant-sheet/${encodeURIComponent(token)}`
+  );
+  return data;
+};
+
+export const saveAccountantSheetProgress = async (
+  token: string,
+  checkedKeys: string[]
+) => {
+  const { data } = await axios.post<{ status: string; checked_keys: string[] }>(
+    `/accountant-sheet/${encodeURIComponent(token)}/progress`,
+    { checked_keys: checkedKeys }
+  );
+  return data;
+};
+
+export const completeAccountantSheet = async (
+  token: string,
+  payload?: { note?: string; checked_keys?: string[] }
+) => {
+  const { data } = await axios.post<{
+    status: string;
+    completed_at?: string;
+    notified?: boolean;
+    message?: string;
+  }>(
+    `/accountant-sheet/${encodeURIComponent(token)}/complete`,
+    payload || {}
+  );
+  return data;
+};
+
+export const reportAccountantSheetQuestion = async (
+  token: string,
+  message: string
+) => {
+  const { data } = await axios.post<{
+    status: string;
+    notified?: boolean;
+    message?: string;
+  }>(
+    `/accountant-sheet/${encodeURIComponent(token)}/question`,
+    { message }
+  );
+  return data;
+};
 
 export const getAccountants = async (initData: string) => {
   const { data } = await axios.get<{ status: string; accountants: Accountant[] }>(

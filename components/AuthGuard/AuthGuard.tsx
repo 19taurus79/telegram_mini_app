@@ -6,6 +6,13 @@ import { getInitData } from "@/lib/getInitData";
 
 // Сторінки доступні без авторизації
 const PUBLIC_PATHS = ["/login"];
+const PUBLIC_PREFIXES = ["/accountant/sheet"];
+
+const isPublicPath = (path: string | null) => {
+  if (!path) return false;
+  if (PUBLIC_PATHS.includes(path)) return true;
+  return PUBLIC_PREFIXES.some((prefix) => path.startsWith(prefix));
+};
 
 export default function AuthGuard() {
   const router = useRouter();
@@ -16,7 +23,7 @@ export default function AuthGuard() {
     if (process.env.NEXT_PUBLIC_DEV === "true") return;
 
     // Якщо ми вже на публічній сторінці — нічого не робимо
-    if (PUBLIC_PATHS.includes(pathname)) return;
+    if (isPublicPath(pathname)) return;
 
     // Перевіряємо чи є MiniApp
     const isMiniApp = Boolean(

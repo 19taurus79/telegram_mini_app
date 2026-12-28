@@ -74,7 +74,7 @@ export default function DesktopSidebar() {
     return pathname.startsWith(href);
   };
 
-  if (pathname === '/login') return null;
+  if (pathname === '/login' || pathname?.startsWith('/accountant/sheet')) return null;
 
   const navItems = [
     { href: "/", label: "Головна", icon: <Home size={22} /> },

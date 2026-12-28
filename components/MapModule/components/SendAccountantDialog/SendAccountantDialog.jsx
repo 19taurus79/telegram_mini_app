@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { X, Send, Mail, MessageSquare, ExternalLink, Loader2, CheckCircle2, AlertCircle, FileText, Building2, RotateCcw, Minimize2, Maximize2 } from "lucide-react";
+import { X, Send, Mail, MessageSquare, ExternalLink, Loader2, CheckCircle2, AlertCircle, FileText, Building2, RotateCcw, Minimize2, Maximize2, Download } from "lucide-react";
 import toast from "react-hot-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { useApplicationsStore } from "../../store/applicationsStore";
@@ -331,54 +331,137 @@ export default function SendAccountantDialog({
     }
   };
 
-  // Генерація посилання mailto для відкриття поштової програми (Outlook, Thunderbird тощо)
-  const handleOpenMailClient = async () => {
-    if (!currentAccountant?.email) {
-      toast.error("У обраного бухгалтера не вказано Email");
-      return;
-    }
+  // Безпечне екранування HTML для статичного файлу відомості
+  const escapeHtml = (val) =>
+    String(val ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
 
-    const allDeliveryIds = Array.from(new Set(
-      allDeliveryList
-        .map(d => parseInt(d?.id, 10))
-        .filter(id => !isNaN(id))
-    ));
+  // Завантаження чистого статичного HTML-файлу відомості (без JS і без зовнішніх посилань)
+  const handleDownloadStaticHtml = () => {
     const allTtns = Array.from(new Set(
       allDeliveryList
         .map(d => (d?.ttn || "").toString().trim())
         .filter(Boolean)
     ));
     const ttn = allTtns.join(", ");
+    const isNp = allTtns.length > 0 && ttn !== "Не вказано";
+    const date = delivery?.delivery_date || delivery?.date || new Date().toLocaleDateString("uk-UA");
+    const typeStr = isNp ? "Нова Пошта" : (isCO ? "Доставка з ЦО" : "Доставка / Самовивіз");
+    const clientsStr = uniqueClients.length > 0 ? uniqueClients.join(", ") : (delivery?.client || "Не вказано");
+    const noteText = comment.trim();
 
-    // Спочатку створюємо посилання на інтерактивну відомість на бекенді
-    let preparedSheetUrl = sheetUrl;
-    if (!preparedSheetUrl) {
-      setIsSending(true);
-      try {
-        const initData = getInitData();
-        const prepRes = await sendDeliveryToAccountant(
-          {
-            delivery_id: parseInt(delivery?.id || allDeliveryIds[0], 10),
-            delivery_ids: allDeliveryIds,
-            accountant_id: currentAccountant.id,
-            channels: ["prepare_sheet"],
-            comment: comment.trim() || undefined,
-            orders: groupedOrders,
-            ttn: ttn || delivery?.ttn || undefined,
-          },
-          initData
-        );
-        if (prepRes?.sheet_url) {
-          preparedSheetUrl = prepRes.sheet_url;
-          setSheetUrl(prepRes.sheet_url);
-        }
-      } catch (err) {
-        console.warn("Could not prepare interactive sheet link before mailto:", err);
-      } finally {
-        setIsSending(false);
-      }
+    let totalItems = 0;
+    const sections = groupedOrders.map((ord) => {
+      const rows = ord.items.map((it, idx) => {
+        totalItems += 1;
+        const prod = escapeHtml(it.nomenclature || it.product || "");
+        const qty = Number(it.quantity || 0);
+        const partiesHtml = (it.parties || []).length > 0
+          ? it.parties.map((p) => {
+              const pName = escapeHtml(p.party || "");
+              const pQty = Number(p.moved_q || 0);
+              const pWh = p.warehouse ? `<div style="color:#475569;font-size:11px;margin-top:2px;">📍 ${escapeHtml(p.warehouse)}</div>` : "";
+              return `<div style="margin-bottom:4px;"><strong>${pName}</strong> — <strong>${pQty}</strong> шт${pWh}</div>`;
+            }).join("")
+          : "—";
+        return `<tr>
+          <td style="text-align:center;color:#64748b;">${idx + 1}</td>
+          <td style="font-weight:500;">${prod}</td>
+          <td style="text-align:center;font-weight:bold;">${qty}</td>
+          <td>${partiesHtml}</td>
+        </tr>`;
+      }).join("");
+
+      const meta = [
+        `<span><strong>Клієнт:</strong> ${escapeHtml(ord.client)}</span>`,
+        `<span><strong>Доповнення:</strong> <span class="order-badge">#${escapeHtml(ord.order_ref)}</span></span>`,
+        ord.manager ? `<span><strong>Менеджер:</strong> ${escapeHtml(ord.manager)}</span>` : "",
+        ord.address ? `<span><strong>Адреса:</strong> ${escapeHtml(ord.address)}</span>` : "",
+        ord.comment ? `<span style="color:#b45309;"><strong>Примітка:</strong> ${escapeHtml(ord.comment)}</span>` : "",
+      ].filter(Boolean).join(" &nbsp;│&nbsp; ");
+
+      return `<tr style="background:#f1f5f9;border-top:2px solid #94a3b8;">
+        <td colspan="4" style="padding:9px 12px;font-size:13px;color:#1e293b;line-height:1.6;">${meta}</td>
+      </tr>${rows}`;
+    }).join("");
+
+    const htmlDoc = `<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <title>Відомість доставки${isNp ? ` - ТТН ${escapeHtml(ttn)}` : ""}</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; color: #111; background: #fff; font-size: 13px; line-height: 1.4; }
+    .header { text-align: center; border-bottom: 2px solid #0284c7; padding-bottom: 12px; margin-bottom: 20px; }
+    h2 { margin: 0 0 6px 0; color: #0f172a; font-size: 20px; }
+    .meta { font-size: 13px; color: #64748b; }
+    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #f8fafc; padding: 14px; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 20px; font-size: 13px; }
+    .ttn-badge { display: inline-block; background: #e0f2fe; color: #0369a1; font-weight: bold; padding: 2px 8px; border-radius: 4px; }
+    .order-badge { display: inline-block; background: #e2e8f0; color: #0f172a; font-weight: bold; padding: 1px 6px; border-radius: 4px; font-family: monospace; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 30px; font-size: 13px; }
+    th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
+    th { background-color: #0f172a; color: #ffffff; font-weight: 600; }
+    @media print { body { margin: 0; font-size: 12px; } th { background-color: #333 !important; color: #fff !important; -webkit-print-color-adjust: exact; } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h2>Відомість на відвантаження${isNp ? ` (ТТН ${escapeHtml(ttn)})` : ""}</h2>
+    <div class="meta">Дата: ${escapeHtml(date)} | Тип: ${escapeHtml(typeStr)}</div>
+  </div>
+  <div class="info-grid">
+    <div><strong>Клієнт(и):</strong> ${escapeHtml(clientsStr)}</div>
+    <div><strong>${isNp ? "Номер ТТН" : "Тип"}:</strong> ${isNp ? `<span class="ttn-badge">${escapeHtml(ttn)}</span>` : escapeHtml(typeStr)}</div>
+    <div><strong>Менеджер:</strong> ${escapeHtml(leadManager || "Не вказано")}</div>
+    <div><strong>Дата відвантаження:</strong> ${escapeHtml(date)}</div>
+    <div><strong>Кількість заявок / доповнень:</strong> ${groupedOrders.length}</div>
+    <div><strong>Всього позицій:</strong> ${totalItems}</div>
+    ${noteText ? `<div style="grid-column:span 2;color:#0056b3;"><strong>Коментар для бухгалтера:</strong> ${escapeHtml(noteText)}</div>` : ""}
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:5%;text-align:center;">№</th>
+        <th style="width:48%;">Товар / Номенклатура</th>
+        <th style="width:14%;text-align:center;">К-сть</th>
+        <th style="width:33%;">Складські партії</th>
+      </tr>
+    </thead>
+    <tbody>${sections}</tbody>
+  </table>
+</body>
+</html>`;
+
+    const fileTag = (isNp ? ttn : (delivery?.id || "delivery")).toString().replace(/[^a-zA-Z0-9_-]/g, "_");
+    const blob = new Blob([htmlDoc], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Vidomist_${fileTag}.html`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast.success("HTML-відомість завантажено (без посилань і скриптів)");
+  };
+
+  // Генерація посилання mailto для відкриття поштової програми (Outlook, Thunderbird тощо)
+  const handleOpenMailClient = () => {
+    if (!currentAccountant?.email) {
+      toast.error("У обраного бухгалтера не вказано Email");
+      return;
     }
 
+    const allTtns = Array.from(new Set(
+      allDeliveryList
+        .map(d => (d?.ttn || "").toString().trim())
+        .filter(Boolean)
+    ));
+    const ttn = allTtns.join(", ");
     const isNp = allTtns.length > 0 && ttn !== "Не вказано";
     const date = delivery?.delivery_date || delivery?.date || new Date().toLocaleDateString("uk-UA");
 
@@ -429,11 +512,7 @@ ${itemsText}`;
 
     const allOrdersText = orderBlocks.length > 0 ? orderBlocks.join("\n\n") : "(замовлення відсутні)";
 
-    const sheetBlock = preparedSheetUrl
-      ? `Інтерактивна відомість (чекбокси, підсвітка рядків, копіювання партій у 1 клік):\n${preparedSheetUrl}\n\n`
-      : "";
-
-    let body = `Доброго дня!\n\n${sheetBlock}Інформація щодо відвантаження (${typeStr}):\n${ttnLine}- Дата: ${date}\n- Кількість заявок / доповнень: ${groupedOrders.length}\n\n${allOrdersText}\n`;
+    let body = `Доброго дня!\n\nІнформація щодо відвантаження (${typeStr}):\n${ttnLine}- Дата: ${date}\n- Кількість заявок / доповнень: ${groupedOrders.length}\n\n${allOrdersText}\n`;
 
     if (comment.trim()) {
       body += `\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nКоментар для бухгалтера: ${comment.trim()}\n`;
@@ -451,7 +530,7 @@ ${itemsText}`;
       // Ігноруємо помилки доступу до буфера
     }
 
-    // Відкриваємо системну поштову програму (із fallback на location.href після async-запиту)
+    // Відкриваємо системну поштову програму
     try {
       const mailWindow = window.open(mailtoUrl, "_blank");
       if (mailWindow) {
@@ -468,18 +547,12 @@ ${itemsText}`;
     }
 
     setIsMailClientOpened(true);
-    // Згортаємо модалку у плаваючий компактний віджет для швидкого підтвердження
     setIsMinimized(true);
 
-    toast.success(
-      preparedSheetUrl
-        ? "Поштову програму відкрито! Посилання на інтерактивну відомість додано в лист."
-        : "Поштову програму відкрито! Вікно згорнуто для підтвердження відправки.",
-      {
-        duration: 6000,
-        icon: "✉️"
-      }
-    );
+    toast.success("Поштову програму відкрито! Вікно згорнуто для підтвердження відправки.", {
+      duration: 6000,
+      icon: "✉️"
+    });
   };
 
   const handleSendAutomatic = async () => {
@@ -945,6 +1018,17 @@ ${itemsText}`;
                   <span>Відкрити у поштовій програмі (Outlook / Mail)</span>
                 </button>
               )}
+
+              <button
+                type="button"
+                className={css.mailClientBtn}
+                onClick={handleDownloadStaticHtml}
+                disabled={isSending}
+                title="Завантажити чистий статичний HTML-файл (без скриптів і посилань) для вкладення у лист"
+              >
+                <Download size={15} />
+                <span>Завантажити HTML-відомість (для Outlook)</span>
+              </button>
 
               <div className={css.primaryActions}>
                 <button

@@ -205,11 +205,16 @@ export default function SendAccountantDialog({
           .filter(id => !isNaN(id))
       ));
 
+      const activeChannels = ["manual"];
+      if (channels.telegram && currentAccountant.telegram_id) {
+        activeChannels.push("telegram");
+      }
+
       const payload = {
         delivery_id: parseInt(delivery?.id || allDeliveryIds[0], 10),
         delivery_ids: allDeliveryIds,
         accountant_id: currentAccountant.id,
-        channels: ["manual"],
+        channels: activeChannels,
         comment: comment.trim() || undefined,
         orders: groupedOrders,
         ttn: (Array.from(new Set(
@@ -253,7 +258,14 @@ export default function SendAccountantDialog({
 
         queryClient.invalidateQueries({ queryKey: ['deliveries'] });
 
-        toast.success(`Позначено: документ передано бухгалтеру (${currentAccountant.name}) ✓`, { duration: 4500 });
+        let doneMsg = `Позначено: документ передано бухгалтеру (${currentAccountant.name}) ✓`;
+        if (res.telegram?.success) {
+          doneMsg += " Telegram ✓";
+        }
+        toast.success(doneMsg, { duration: 4500 });
+        if (res.warnings && res.warnings.length > 0) {
+          res.warnings.forEach(w => toast(w, { icon: "⚠️" }));
+        }
         onSuccess && onSuccess(res);
         onClose();
       } else {
@@ -522,6 +534,9 @@ export default function SendAccountantDialog({
       <tbody>${sections}</tbody>
     </table>
   </div>
+  <div style="margin-top:14px;padding:12px 14px;background:#ecfdf5;border:1px solid #6ee7b7;border-radius:8px;color:#065f46;font-size:13px;text-align:center;">
+    <strong>Після виписки документів, будь ласка, натисніть кнопку «✅ Готово» у Telegram-боті</strong> — логісти та менеджер одразу отримають сповіщення.
+  </div>
 </div>
 <div class="toast" id="toast"></div>
 <script>
@@ -729,7 +744,7 @@ ${itemsText}`;
     if (comment.trim()) {
       body += `\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nКоментар для бухгалтера: ${comment.trim()}\n`;
     }
-    body += `\n---\nЗгенеровано з додатку логістики`;
+    body += `\n---\n⚠️ Після виписки документів, будь ласка, натисніть кнопку «✅ Готово» у Telegram-боті.\nЗгенеровано з додатку логістики`;
 
     const mailtoUrl = `mailto:${encodeURIComponent(currentAccountant.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     

@@ -124,9 +124,19 @@ export default function AccountantSheetPage() {
       try {
         const data = await getAccountantSheet(token);
         if (!active) return;
-        setSheet(data);
+        if (!data || typeof data !== "object" || !Array.isArray(data.orders)) {
+          setErrorMessage("Некоректна відповідь сервера при завантаженні відомості.");
+          return;
+        }
+        const normalized: AccountantSheetData = {
+          ...data,
+          delivery_ids: Array.isArray(data.delivery_ids) ? data.delivery_ids : [],
+          checked_keys: Array.isArray(data.checked_keys) ? data.checked_keys : [],
+          orders: data.orders,
+        };
+        setSheet(normalized);
 
-        const initial = new Set<string>(data.checked_keys || []);
+        const initial = new Set<string>(normalized.checked_keys || []);
         if (initial.size === 0 && storageKey) {
           try {
             const raw = localStorage.getItem(storageKey);
@@ -212,7 +222,7 @@ export default function AccountantSheetPage() {
   }, []);
 
   const resolvedOrders = useMemo(() => {
-    if (!sheet?.orders) return [];
+    if (!sheet || !Array.isArray(sheet.orders)) return [];
     return sheet.orders.map((order, orderIdx) => {
       const items: ResolvedItem[] = (order.items || []).map((item, itemIdx) => {
         const key = buildItemKey(orderIdx, order.order_ref, itemIdx, item);
@@ -386,6 +396,9 @@ export default function AccountantSheetPage() {
 
   const isCompleted = sheet.status === "completed";
 
+  const deliveryIds = Array.isArray(sheet.delivery_ids) ? sheet.delivery_ids : [];
+  const ordersList = Array.isArray(sheet.orders) ? sheet.orders : [];
+
   return (
     <div className={css.page}>
       <div className={css.container}>
@@ -395,9 +408,9 @@ export default function AccountantSheetPage() {
             <div className={css.titleGroup}>
               <h1 className={css.title}>
                 <span>Відомість для бухгалтера</span>
-                {sheet.delivery_ids.length > 0 && (
+                {deliveryIds.length > 0 && (
                   <span style={{ color: "#64748b", fontWeight: 500, fontSize: 16 }}>
-                    ({sheet.delivery_ids.map((id) => `#${id}`).join(", ")})
+                    ({deliveryIds.map((id) => `#${id}`).join(", ")})
                   </span>
                 )}
               </h1>
@@ -544,7 +557,7 @@ export default function AccountantSheetPage() {
         <section className={css.summaryStrip}>
           <div className={css.summaryCard}>
             <span className={css.summaryLabel}>Заявок / доповнень</span>
-            <span className={css.summaryValue}>{sheet.orders.length}</span>
+            <span className={css.summaryValue}>{ordersList.length}</span>
           </div>
           <div className={css.summaryCard}>
             <span className={css.summaryLabel}>Позицій</span>

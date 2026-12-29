@@ -326,7 +326,26 @@ export default function DeliveryChatPanel({
                     <span className={css.systemEventPill} title={formatFullTimestamp(msg.created_at)}>
                       <Clock size={12} />
                       <strong>{formatTimeOnly(msg.created_at)}</strong>
-                      <span>• {msg.author_name}: {msg.message_text}</span>
+                      <span>
+                        • {msg.author_name}:{' '}
+                        {msg.message_text.split(/(https?:\/\/[^\s]+)/g).map((part, idx) =>
+                          /^https?:\/\/[^\s]+$/.test(part) ? (
+                            <a
+                              key={`${msg.id}-link-${idx}`}
+                              href={part}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={css.systemEventLink}
+                              title={part}
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              🔗 посилання
+                            </a>
+                          ) : (
+                            <React.Fragment key={`${msg.id}-txt-${idx}`}>{part}</React.Fragment>
+                          )
+                        )}
+                      </span>
                     </span>
                   </div>
                 ) : (
